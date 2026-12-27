@@ -62,7 +62,7 @@
       <g class="say" opacity="0" style="transition:opacity .15s" font-family="system-ui,sans-serif"><rect class="sayB" y="352" height="26" rx="13" fill="#1f2c3d" opacity=".88"/><text class="sayT" y="369.500" font-size="11.800" font-weight="700" fill="#fff" text-anchor="middle"></text></g>
     </svg>`;
     const q = s => el.querySelector(s), cache = {}, set = (s, d) => (cache[s] || (cache[s] = [...el.querySelectorAll(s)])).forEach(e => e.setAttribute('d', d));
-    const cue = LA.Cue(); let near = 0, aim = [184, 200], airA = 0, airKey = '', glowA = 0, glowKey = '', hist = [], shutAt = -1e9, wasShut = false, larY = 0, folds = 0, lastT = 0, said = '';
+    const cue = LA.Cue(); let live = 0, near = 0, aim = [184, 200], airA = 0, airKey = '', glowA = 0, glowKey = '', hist = [], shutAt = -1e9, wasShut = false, larY = 0, folds = 0, lastT = 0, said = '';
     function draw(p, info, time) {
       const J = (x, y) => jr(x, y, p.jaw), pro = p.round * 19, gap = p.open * 34 * (1 - p.tuck);
       // lips: pushed out and thick when rounded, rolled in over the teeth when pressed, pulled back when spread
@@ -99,6 +99,8 @@
       // tongue
       let T = p.tongue; const nowP = info && info.id && LA.PHONES[info.id];
       if (p.rr > .3) { const w = LA.flutter(time) * 13 * LA.smooth(.55, .95, p.rr); T = T.map((a, i) => i === 0 ? [a[0] + w * .15, a[1] + w * 1.15] : i === 1 ? [a[0], a[1] + w * .4] : a); }
+      { const speak = info && info.id && LA.PHONES[info.id].type !== 'pause', stopNow = nowP && nowP.stop, a = speak ? (stopNow ? 0 : .9) : .45, sl = speak ? 1 : 2.6; // tiny waves run along the muscle, the tip feels its way; none while it presses
+        live += (a - live) * .15; T = T.map((q, i) => i > 4 ? q : [q[0] + live * .5 * Math.sin(time / (150 * sl) + i * .9), q[1] + live * (Math.sin(time / (118 * sl) - i * 1.1) * .8 + (i ? 0 : .7 * Math.sin(time / (83 * sl))))]); }
       const top = LA.tongueTop(T, p.velum), tip = top[0], e1 = J(146, 262), e2 = J(196, 292), ex = Math.max(tip[0] + 2, J(137, 236)[0]), line = top.slice(1).map(pt).join(' L');
       const body = `M${pt(tip)} L${line} C300 296 294 318 284 336 C262 334 236 316 ${pt(e2)} C${n(e2[0]-26)} ${n(e2[1]-6)} ${n(ex+2)} ${n(Math.max(e1[1]-6, tip[1]+34))} ${n(ex)} ${n(tip[1]+13)} Q${n(tip[0]-3)} ${n(tip[1]+5)} ${pt(tip)}Z`;
       set('.tongue', body); set('.tongueC', body); set('.ttop', `M${pt(tip)} L${line}`); set('.pap', `M${pt(tip)} L${line}`);

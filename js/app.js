@@ -3,9 +3,9 @@
   const LA = window.LA, $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
   const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem('sofia.' + k)); return v ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('sofia.' + k, JSON.stringify(v)); } catch (e) {} } };
   const Q = new URLSearchParams(location.search); LA.voice.muted = Q.has('mute');
-  const langs = Object.values(LA.languages).filter(l => !l.guideOnly);
+  const langs = Object.values(LA.languages).filter(l => l.id === 'es'); // one language first, done well. Italian is kept in its file, just not offered
   const st = { lang: store.get('lang', 'es'), tab: 'lessons', lesson: 0, i: 0, view: 'person', speed: 1, own: [], ownI: 0, ownMode: store.get('ownMode', 'line'), target: 'word' };
-  if (!LA.languages[st.lang]) st.lang = 'es';
+  if (!langs.some(l => l.id === st.lang)) st.lang = 'es';
   let face = LA.Face($('person')), inside = LA.Mouth($('inside'));
   // the realistic Sofia takes over once her pictures are in; the drawn one stays if this device cannot show her
   if (Q.get('look') !== 'drawn') { try { const box = document.createElement('div'); box.style.height = '100%'; const ph = LA.PhotoFace(box); if (ph) ph.ready.then(() => { const old = [...$('person').childNodes]; $('person').replaceChildren(box); try { ph.render(); } catch (e) { $('person').replaceChildren(...old); throw e; } $('stage').classList.add('photo'); $('views').classList.add('photo'); face = ph; ph.close(st.view === 'lips' || st.view === 'both', true); if (cur) show(cur, cur.t ?? -400); }).catch(() => {}); } catch (e) { console.warn('drawn face used:', e.message); } }
@@ -45,7 +45,7 @@
     cur = load(text, st.lang); lastMark = -2; let w = -2;
     $('sounds').innerHTML = cur.tl.segs.map((s, i) => { if (s.p === '_' || (s.x && s.x.gem)) return ''; const gap = w !== -2 && s.w !== w ? '<i></i>' : ''; w = s.w; return `${gap}<button data-i="${i}" title="${esc(LA.PHONES[s.p].like || '')}">${esc(letters(s))}${s.x && s.x.gem1 ? '·' : ''}</button>`; }).join('');
     $('now').innerHTML = `<span lang="${st.lang}">${esc(text)}${text.length < 20 ? `<small>${esc(cur.an.words.map(w => w.respell).join(' '))}</small>` : ''}</span>`;
-    show(cur, -400); return cur;
+    LA.voice.ready(text, st.lang); show(cur, -400); return cur;
   }
   function halt() { run++; clock = null; LA.voice.stop(); }
   const calKey = (lang, rate, n) => { const v = LA.voice.pick(lang); return 'cal2.' + (v ? v.name : 'none') + '.' + rate + (n < 2 ? '.one' : ''); };
@@ -54,49 +54,28 @@
     halt(); const me = run; if (LA.listen.tail) { await Promise.race([LA.listen.tail, new Promise(z => setTimeout(z, LA.listen.idleOpen ? 300 : 3000))]); if (me !== run) return false; } // the microphone is still closing
     const c = lang === 'en' ? load(text, 'en') : setCur(text); lastMark = -2;
     const speed = o.speed || (lang === 'en' ? 1 : st.speed);
-    if (speed < .5) return slowMotion(c, me, speed);
-    const short = lang !== 'en' && c.an.words.length <= 3, syls = c.an.words.reduce((s, w) => s + w.syls.length, 0);
-    if (short && speed < .9 && syls > 1 && !o.whole) { if (!await inPieces(c, me)) return false; }
-    // single words are said the way a teacher says them: slower and a little brighter than normal talk
-    const rate = short ? .3 : lang === 'en' ? speed : speed * .8, pitch = short ? 1.08 : 1;
-    const k = calKey(lang, rate, c.an.words.length), scale = store.get(k, short ? 1.2 : 1 / rate), T0 = { at: 0 };
+    const short = lang !== 'en' && c.an.words.length <= 3;
+    const rec = lang !== 'en' && LA.voice.ready(text, lang), marks = rec && rec.marks, S = c.tl.segs;
+    if (rec && marks.length === S.length + 1) { // her own recording: every mouth shape sits on the moment its sound is heard
+      const rate = speed < .5 ? .4 : speed < .9 ? .62 : short ? .86 : .92, curve = LA.curve(marks, S.map(s => s.t0).concat(c.tl.total)); let at = 0;
+      const p0 = performance.now(); clock = { c, pos: n => Math.min(curve(0), n - p0 - 330 + Math.min(0, curve(0))) }; await new Promise(z => setTimeout(z, 330)); if (me !== run) return false;
+      const r = await LA.voice.sayRec(rec, { rate, start: () => { if (me === run) { at = performance.now(); clock = { c, pos: n => curve((n - at) * rate), end() {} }; } }, at: ms => { const d = performance.now() - ms / rate - at; if (Math.abs(d) > 45) at += d * .5; } });
+      if (me !== run) return false; if (r.spoken) { while (clock && me === run) await new Promise(z => setTimeout(z, 30)); return me === run; }
+    }
+    // always the whole word, never cut into pieces: a piece said alone ("ho" ... "la") is not how anybody says it
+    const rate = short ? (speed < .5 ? .3 : speed < .9 ? .6 : .9) : lang === 'en' ? speed : speed * .8;
+    const k = calKey(lang, rate, c.an.words.length), scale = store.get(k, 1 / rate), T0 = { at: 0 };
     const total = c.tl.total * scale;
     let finish; const visual = new Promise(r => finish = r);
     const startClock = () => { T0.at = performance.now(); clock = { c, pos: n => (n - T0.at) / scale, end: finish }; };
     if (short) { const p0 = performance.now(); clock = { c, pos: n => Math.min(0, n - p0 - 330) }; await new Promise(z => setTimeout(z, 380)); if (me !== run) return false; } // first shape before the voice
-    const r = await LA.voice.say(text, lang, { rate, pitch, start: (ok, why) => { if (me === run) { startClock(); if (!ok && !why && lang !== 'en') noVoice(); } }, word: ch => {
+    const r = await LA.voice.say(text, lang, { rate, start: (ok, why) => { if (me === run) { startClock(); if (!ok && !why && lang !== 'en') noVoice(); } }, word: ch => {
       if (me !== run || !clock) return; const w = c.an.words.find(w => ch >= w.start && ch < w.end); if (w && w.t0 !== undefined && w.t0 > 0) { const at = performance.now() - w.t0 * scale; if (Math.abs(at - T0.at) > 25) from = null; T0.at = at; } } });
     if (me !== run) return false;
     if (r.spoken && r.ms > 150 && c.tl.total > 250) { const got = (r.ms - 270) / c.tl.total; /* the voice ends with about a quarter second of silence */ if (got > .3 && got < 6) store.set(k, +(scale * .5 + got * .5).toFixed(3)); clock = null; show(c, c.tl.total + 420); }
     else if (clock) await Promise.race([visual, new Promise(z => setTimeout(z, total + 400))]);
     return me === run;
   }
-  // slow: one syllable at a time, the strong one louder and higher, each mouth shape held until the next
-  const strong = (w, si) => w.syls.length < 2 || w.syls[si].stress ? { rate: .1, pitch: 1.2, volume: 1 } : { rate: .1, pitch: .95, volume: .7 };
-  async function inPieces(c, me) {
-    let at = -330; const K = LA.pieceKeys(c.tl); const nap = ms => new Promise(z => setTimeout(z, ms));
-    const go = (to, ms) => { const a = at, t0 = performance.now(); at = to; clock = { c, K, pos: n => { const u = Math.max(0, Math.min(1, (n - t0) / ms)); return a + (to - a) * (u * .4 + LA.smooth(0, 1, u) * .6); } }; };
-    // between two pieces the lips come back together, then make the next shape
-    const via = (to, ms) => { const a = at, t0 = performance.now(), s = LA.smooth; at = to; const k = clock = { c, K, pos: n => { const u = Math.max(0, Math.min(1, (n - t0) / ms)); k.shut = u < .5 ? s(0, .38, u) : 1 - s(.62, 1, u); return u < .5 ? a : to; } }; };
-    for (let wi = 0; wi < c.an.words.length; wi++) for (let si = 0; si < c.an.words[wi].syls.length; si++) {
-      const w = c.an.words[wi], q = LA.sylStops(c.tl, wi, si); if (!q) continue;
-      if (at < 0) { go(q.from, 300); await nap(480); } else { via(q.from, 560); await nap(720); } if (me !== run) return false;
-      const move = () => { if (me === run) go(q.to, 240); };
-      const r = await LA.voice.say(sylSay(w, si), c.lang, Object.assign({ start: ok => { move(); if (!ok && me === run && !wi && !si) noVoice(); } }, strong(w, si)));
-      if (me !== run) return false; if (!r.spoken) await nap(700); if (me !== run) return false;
-    }
-    await nap(250); if (me !== run) return false; go(-330, 250); await nap(300); clock = null; return me === run;
-  }
-  // slow motion: the picture runs at quarter speed; she says each piece as the mouth reaches it
-  async function slowMotion(c, me, speed) {
-    const bySyl = c.an.words.length <= 3, seen = {}; const t0 = performance.now() + 150;
-    return new Promise(res => { clock = { c, pos: n => (n - t0) * speed, tick(t) {
-      const s = c.tl.segs[LA.segAt(c.tl, t)]; if (!s || s.p === '_') return; const key = bySyl ? s.w + '.' + s.s : s.w; if (seen[key]) return; seen[key] = 1;
-      const w = c.an.words[s.w]; LA.voice.say(bySyl ? sylSay(w, s.s) : w.text, c.lang, bySyl ? strong(w, s.s) : { rate: .4 });
-    }, end: () => res(me === run) }; });
-  }
-  // a syllable said alone can change its sound ("ro" in "pero" would be rolled), so lend it the vowel before
-  function sylSay(w, si) { const s = w.syls[si], p = w.syls[si - 1]; if (s.phones[0].p === 'ɾ' && p) { const v = p.phones[p.phones.length - 1]; return w.say.slice(v.at, s.to); } return s.phones[0].p === 'r' && /^rr/i.test(s.text) ? s.text.slice(1) : s.text; }
   let beatOn = null; const mood = (m, ms) => face.mood && face.mood(m, ms);
   function frame(n) {
     requestAnimationFrame(frame);
@@ -204,7 +183,7 @@
   function useOwn() { const t = $('ownText').value; store.set('own.' + st.lang, t); st.own = splitOwn(t, st.ownMode); st.ownI = 0; halt(); draw(); if (st.own.length) teach(); }
 
   /* ---------- buttons ---------- */
-  function view(v) { st.view = v; $('person').hidden = v === 'inside'; if (face.close) face.close(v === 'lips' || v === 'both'); $('inside').hidden = v !== 'inside' && v !== 'both'; $('stage').classList.toggle('both', v === 'both'); $('cue').classList.remove('on'); $('views').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
+  function view(v) { st.view = v; $('person').hidden = v === 'inside'; if (face.close) face.close(v === 'lips' || v === 'both'); $('inside').hidden = v !== 'inside' && v !== 'both'; $('stage').classList.toggle('whole', v === 'person'); $('stage').classList.toggle('both', v === 'both'); $('cue').classList.remove('on'); $('views').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
   function speed(s) { st.speed = s; $('speeds').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.s === s)); }
   function ownMode(m) { st.ownMode = m; store.set('ownMode', m); $('ownMode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); }
   function ownLoad() { $('ownText').value = store.get('own.' + st.lang, L().sample); st.own = []; st.ownI = 0; }
@@ -222,8 +201,9 @@
   $('hear').onclick = () => { const it = item(); if (it) { bubble(it.en ? `${it.w} — ${it.en}` : it.w); play(it.w, st.lang); } };
   $('speak').onclick = () => busy ? ($('speak').lastChild.textContent = 'Stopping…', LA.listen.stop()) : item() && speak(item().w); $('next').onclick = () => move(1); $('back').onclick = () => move(-1);
   $('card').onclick = e => { const b = e.target.closest('[data-w]'); if (!b) return; const an = LA.analyse(b.dataset.t, st.lang), w = an.words[+b.dataset.w]; const s = b.dataset.s;
-    const t = s === undefined ? w.text : sylSay(w, +s); play(t, st.lang, { speed: Math.max(.6, Math.min(st.speed, s === undefined ? 1 : .8)) }).then(ok => { if (ok && s !== undefined) setCur(b.dataset.t); }); };
+    // a tapped piece: she says the whole word, then stops on that piece's vowel to show it
+    play(w.text, st.lang, { speed: st.speed }).then(ok => { if (!ok || s === undefined) return; setCur(b.dataset.t); const i = cur.tl.segs.findIndex(q => q.w === +b.dataset.w && q.s === +s && LA.PHONES[q.p].type === 'vowel'); if (i >= 0) hold(i); }); };
   LA.app = { st, play, speak, result, show, hold, view, speed, draw, splitOwn, get cur() { return cur; }, get clock() { return clock; } };
 
-  view(Q.get('view') || 'person'); speed(1); ownMode(st.ownMode); ownLoad(); draw(); bubble('Hi, I\'m Sofia. Press "Hear it" and say the word after me.'); requestAnimationFrame(frame);
+  view(Q.get('view') || 'both'); speed(1); ownMode(st.ownMode); ownLoad(); draw(); bubble('Hi, I\'m Sofia. Press "Hear it" and say the word after me.'); requestAnimationFrame(frame);
 })();

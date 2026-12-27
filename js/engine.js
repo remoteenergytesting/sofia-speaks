@@ -79,6 +79,14 @@
     return { segs, total: t, words: an.words };
   };
 
+  // a smooth, never backward curve through (xs, ys); straight on outside. Used to lay the drawn timing over a real recording
+  LA.curve = function (xs, ys) {
+    const X = [], Y = []; xs.forEach((x, i) => { if (!X.length || x > X[X.length-1] + 1) { X.push(x); Y.push(ys[i]); } else Y[Y.length-1] = ys[i]; });
+    const n = X.length, d = [], m = []; if (n < 2) return x => x - X[0] + Y[0]; for (let i = 0; i < n - 1; i++) d.push((Y[i+1] - Y[i]) / (X[i+1] - X[i]));
+    for (let i = 0; i < n; i++) m.push(i === 0 ? d[0] : i === n - 1 ? d[n-2] : d[i-1] * d[i] <= 0 ? 0 : 2 / (1 / d[i-1] + 1 / d[i]));
+    return x => { if (x <= X[0]) return Y[0] + (x - X[0]); if (x >= X[n-1]) return Y[n-1] + (x - X[n-1]); let i = 0; while (x > X[i+1]) i++; const h = X[i+1] - X[i], t = (x - X[i]) / h, a = t * t, b = a * t; return (2*b - 3*a + 1) * Y[i] + (b - 2*a + t) * h * m[i] + (3*a - 2*b) * Y[i+1] + (b - a) * h * m[i+1]; };
+  };
+
   // mouth shapes
   const KEYS = ['jaw','open','round','spread','tuck','press','velum','voice','tl','rr','th'];
   LA.pose = function (id, tongueOverride) {
@@ -123,9 +131,10 @@
       let B = A;
       if (P.to && !(s.x && s.x.gem1)) B = Object.assign({}, A, { tl: 0, tongue: LA.TONGUES[P.to].map(q => q.slice()) });
       if (!i) K.push({ t: s.t0 - 120, pose: A }); // the first shape is ready, and seen, before the voice starts
-      const edge = P.type === 'vowel' ? .34 : .27;
+      const edge = P.type === 'vowel' ? .34 : .27, n0 = K.length;
       K.push({ t: s.t0 + d * edge, pose: A }, { t: s.t0 + d * (P.to ? .5 : 1 - edge), pose: A });
       if (B !== A) K.push({ t: s.t0 + d * .62, pose: B }, { t: s.t0 + d * .9, pose: B });
+      if (P.type === 'cons' && P.ton) for (let q = n0; q < K.length; q++) K[q].hold = 1; // the tongue has a place to reach here
       s.mid = s.t0 + d * (P.type === 'vowel' ? .5 : P.to ? .4 : .5);
     });
     // hold the last shape a moment so it can be seen
@@ -148,7 +157,10 @@
     // the soft roof opens early for m and n
     const V = C.velum.slice(), S0 = Math.round((0 - t0) / DT); for (let i = S0; i < n; i++) if (raw[i].voice > .5) for (let j = 1; j <= 11 && i + j < n; j++) C.velum[i] = Math.max(C.velum[i], V[i + j]);
     for (const c of KEYS) { C[c] = blur(C[c], WIDTH[c]); for (let i = 0; i < n; i++) C[c][i] = soft(C[c][i]); }
-    const T = TW.map((w, k) => [0, 1].map(d => blur(raw.map(p => p.tongue[k][d]), w)));
+    /* the tongue is one soft muscle: the tip leads and the back follows a few ms later; it never stops dead, but on a vowel it already drifts
+       towards the next sound; after it lets go, tip and blade swing a little past their place and settle */
+    const H = blur(raw.map((_, i) => { const t = t0 + i * DT; let a = null, b = null; for (const q of K) if (q.t <= t) a = q; else { b = q; break; } return a && b ? ((a.hold || 0) + ((b.hold || 0) - (a.hold || 0)) * (t - a.t) / Math.max(1, b.t - a.t)) : 0; }), 10);
+    const LAG = [-10, -5, 0, 5, 10, 14], T = TW.map((w, k) => [0, 1].map(d => { const x = raw.map(p => p.tongue[k][d]), near = blur(x, w), wide = blur(x, 46), n2 = near.length; return near.map((_, i) => { const j = Math.max(0, Math.min(n2 - 1, i - LAG[k] / DT)), f = Math.floor(j), g = Math.min(n2 - 1, f + 1), a = near[f] + (near[g] - near[f]) * (j - f), h = Math.min(1, H[i] * 1.15); const v = k < 2 ? a + .14 * (a - wide[i]) : a + .34 * (wide[i] - a); return near[i] * h + v * (1 - h); }); }));
     const B = { t0, n, C, T }; if (LA.keyWeights) { B.w = {}; for (let i = 0; i < n; i++) { const p = {}; for (const c of KEYS) p[c] = C[c][i]; const w = LA.keyWeights(p); for (const k in w) (B.w[k] = B.w[k] || new Float64Array(n))[i] = w[k]; } for (const k in B.w) B.w[k] = blur(B.w[k], 12); }
     return B;
   };

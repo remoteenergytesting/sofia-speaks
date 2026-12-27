@@ -15,7 +15,7 @@ nav{display:flex;gap:4px;padding:4px 16px 8px;max-width:1120px;margin:auto}
 nav button{border:0;background:none;border-bottom:3px solid transparent;border-radius:0;padding:6px 10px;color:var(--soft)}nav button[aria-selected=true]{color:var(--main);border-color:var(--main)}
 main{max-width:1120px;margin:auto;padding:0 16px;display:grid;gap:14px}main>*{min-width:0}
 #stage{position:relative;height:min(40vh,340px);min-height:240px;border-radius:24px;overflow:hidden;background:#fbd9c0}
-#stage.photo{background:#f2ebd9}#person,#inside{height:100%}#stage svg{width:100%;height:100%;display:block}#inside{background:#eef4fb}
+#stage.photo{background:#efe9d7}#stage.photo:not(.both){height:min(52vh,560px)}#person,#inside{height:100%}#stage svg{width:100%;height:100%;display:block}#inside{background:#eef4fb}
 .seg{display:inline-flex;background:var(--mint);border-radius:14px;padding:3px;gap:2px}
 .seg button{border:0;background:none;min-height:40px;padding:6px 12px;border-radius:11px;font-size:14px;color:var(--mainD)}.seg button.on{background:#fff;box-shadow:0 1px 4px #0002}
 #views{display:flex;margin-top:8px;white-space:nowrap}#views button{flex:1}#views:not(.photo) [data-v=lips]{display:none}
@@ -47,3 +47,5 @@ dialog{border:0;border-radius:24px;padding:22px;max-width:min(440px,92vw);color:
 #cue{position:absolute;left:10px;bottom:10px;max-width:calc(100% - 20px);background:#1f2c3de0;color:#fff;font-weight:700;font-size:14px;border-radius:99px;padding:5px 13px;opacity:0;transition:opacity .2s;pointer-events:none}#cue.on{opacity:1}
 #stage.both{display:flex;flex-direction:column;height:min(56vh,470px)}#stage.both>#person,#stage.both>#inside{flex:1 1 0;height:auto;min-height:0;min-width:0}#stage.both>#inside{border-top:3px solid #fff}
 @media(min-width:900px){#stage.both{flex-direction:row;height:min(44vh,380px)}#stage.both>#inside{flex-grow:1.25}#stage.both>#inside{border-top:0;border-left:3px solid #fff}}
+/* whole face: the word sits on her shirt, so nothing covers her head */
+#stage.photo.whole #now{top:auto;bottom:10px}#stage.photo.whole #cue{bottom:auto;top:10px}

@@ -67,10 +67,10 @@
     function render() {
       if (!ready || cv.offsetParent === null && !LA.keepPixels) return; const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.max(2, Math.round((r.width || 400) * dpr)), H = Math.max(2, Math.round((r.height || 400) * dpr));
       if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-      gl.viewport(0, 0, W, H); gl.clearColor(.95, .92, .85, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.viewport(0, 0, W, H); gl.clearColor(.937, .914, .843, 1); gl.clear(gl.COLOR_BUFFER_BIT);
       // frame: head and shoulders, face a little above the middle
-      const asp = W / H, vh = Math.min(1024, Math.max(640, 1024 / asp > 760 ? 760 : 1024 / asp)), vw = Math.min(1024, vh * asp), hh = vw / asp, view = [512 - vw / 2, clamp(455 - hh * .48, 0, 1024 - hh), vw, hh];
-      if (zoom > .002) { const hz = 235 / Math.min(1, asp), h2 = hh + (hz - hh) * zoom, w2 = h2 * asp, cy = view[1] + hh / 2 + (596 + pose.jaw * 14 - view[1] - hh / 2) * zoom; view[0] = 512 + 6 * zoom - w2 / 2; view[1] = cy - h2 / 2; view[2] = w2; view[3] = h2; }
+      const asp = W / H, hh = clamp(1024 / asp, 800, 1000), vw = hh * asp, view = [512 - vw / 2, 0, vw, hh]; // the whole picture: all of her head, chin and shoulders; plain wall beside it
+      if (zoom > .002) { const hz = 235 / Math.min(1, asp), h2 = hh + (hz - hh) * zoom, w2 = h2 * asp, cy = view[1] + hh / 2 + (602 - view[1] - hh / 2) * zoom; view[0] = 512 + 6 * zoom - w2 / 2; view[1] = cy - h2 / 2; view[2] = w2; view[3] = h2; }
       // blend: shape follows the weights, colour leans to the strongest picture so halfway frames stay sharp
       const w = LA.keyWeights(pose); { const used = Object.values(w).reduce((a, b) => a + b, 0); w.ee += clamp(C.grin, 0, 1) * .8 * Math.max(0, 1 - used); } // open smile, only when the mouth is free
       const all = KEYS.map(k => w[k]), idx = all.map((v, i) => i).filter(i => all[i] > .002).sort((a, b) => all[b] - all[a]).slice(0, 8), tot = idx.reduce((s, i) => s + all[i], 0), sq = idx.map(i => all[i] * all[i]), sqs = sq.reduce((a, b) => a + b, 1e-9), cw = new Float32Array(8); idx.forEach((_, j) => cw[j] = sq[j] / sqs * Math.min(1, tot));
@@ -94,6 +94,7 @@
       gl.useProgram(P2); gl.uniform4fv(P2.u('view'), view); gl.uniform1i(P2.u('tex'), 0); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.uniform4f(P2.u('lip'), cx, Math.abs(c1[0] - c0[0]) / 2, tU[1], (c0[1] + c1[1]) / 2); gl.uniform4f(P2.u('lip2'), tL[1], 0, 0, 0); gl.uniform1f(P2.u('lift'), 0); gl.uniform1f(P2.u('dim'), 1);
       const quad = (pts, uv, kind, t) => { const d = new Float32Array(16); [0,1,2,3].forEach(i => { d[i*4] = pts[i][0]; d[i*4+1] = pts[i][1]; d[i*4+2] = uv[i][0]; d[i*4+3] = uv[i][1]; }); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1f(P2.u('kind'), kind); gl.bindBuffer(gl.ARRAY_BUFFER, bq); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); [['p', 0], ['t', 8]].forEach(([a, o]) => { const l = gl.getAttribLocation(P2, a); if (l >= 0) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 16, o); } }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+      const NT = 16, sheet = (x, y, w, h, v0, v1, bend, t) => { const d = new Float32Array((NT + 1) * 8); for (let i = 0; i <= NT; i++) { const u = i / NT, c = u * 2 - 1, [dx, dt, db] = bend(c); d.set([x + u * w + dx, y + dt, u, v0, x + u * w + dx * .6, y + h + db, u, v1], i * 8); } gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1f(P2.u('kind'), 1); gl.bindBuffer(gl.ARRAY_BUFFER, bq); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); [['p', 0], ['t', 8]].forEach(([a, o]) => { const l = gl.getAttribLocation(P2, a); if (l >= 0) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 16, o); } }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, (NT + 1) * 2); };
       const box = (x, y, w, h) => [[x, y], [x + w, y], [x, y + h], [x + w, y + h]];
       D.iris.forEach((ir, k) => { const ei = D.eyes[k][0], ec = mv(ir[0], ir[1], ei, z[ei]), sx = ec[0] - ir[0], sy = ec[1] - ir[1];
         const vx = view.slice(); vx[0] -= sx; vx[1] -= sy; gl.uniform4fv(P2.u('view'), vx); gl.uniform4f(P2.u('gaze'), ir[0], ir[1], C.gazeX * 7, C.gazeY * 4); quad(box(ir[0] - 55, ir[1] - 34, 110, 68), box(0, 0, 1, 1), 2, tex.base); });
@@ -106,12 +107,15 @@
         // tongue: height and reach come from the same tongue points as the side view
         const fr = pose.tongue[2], up = Math.min(1, w.tl + w.rr + w.th), hump = clamp((206 - fr[1]) / 46, 0, 1), lowJ = ((chin - 3) * 1.2 - 2) * (1 - w.ee) * (1 - w.f), // ee: the rows meet
            dark = 1 - .8 * Math.min(1, pose.round) * (1 - .5 * sm(20, 60, gap)), sink = 30 * Math.min(1, pose.round) * sm(14, 40, gap) * (1 - Math.min(1, w.tl + w.rr + w.th));
-        const topY = 602 + (chin - 50) * .9 - hump * 10, botY = 600 + lowJ + 16 + sk[1] + up * 26 + sink * 1.6, T0 = topY + sk[1] + up * 34 + sink * .5;
-        out.tongueTop = T0; gl.uniform1f(P2.u('dim'), .9 * dark);
-        const cut = (602 - ty) / th, u0 = (sh * 2 + (602 - ty)) / TH; const nar = 1.2 - .2 * pose.round;
-        quad(box(cx - sw / 2 * nar, T0 - 6, sw * nar, Math.max(12, botY - T0 + 6)), box(0, u0 - 6 / TH, 1, (654 - 602 + 6) / TH), 1, tex.inside);
+        const tp = pose.tongue[0], fwd = clamp((156 - tp[0]) / 30, 0, 1), lift = clamp((222 - tp[1]) / 40, 0, 1), now = performance.now(), live = Math.sin(now / 210) * .6 + Math.sin(now / 137 + 1) * .4;
+        const topY = 602 + (chin - 50) * .9 - hump * 10 - lift * 5, botY = 600 + lowJ + 16 + sk[1] + up * 26 + sink * 1.6, T0 = topY + sk[1] + up * 34 + sink * .5;
+        out.tongueTop = T0; gl.uniform1f(P2.u('dim'), (.72 + .22 * fwd) * dark);
+        const cut = (602 - ty) / th, u0 = (sh * 2 + (602 - ty)) / TH; const nar = 1.1 - .24 * pose.round + .1 * pose.spread + .06 * fwd, cup = 5 * (1 - hump) - 4 * hump;
+        // back edge: hollow in the middle when low, arched when high; it narrows as it pulls back, and is never quite still
+        sheet(cx - sw / 2 * nar, T0 - 6, sw * nar, Math.max(12, botY - T0 + 6), u0 - 6 / TH, u0 + (654 - 602) / TH, c => [0, (1 - c * c) * cup + live * (1 - Math.abs(c)) * .9 + Math.sin(now / 170 + c * 3) * .35, 0], tex.inside);
         // raised tongue: travels up from behind the lower teeth; a rolled r flutters
-        const raised = (k, i) => { const v = w[k]; if (v < .06) return; const flut = k === 'rr' ? LA.flutter(performance.now()) * 9 * sm(.55, 1, v) * sm(.6, .95, pose.rr) : 0; gl.uniform1f(P2.u('dim'), .3 + .72 * sm(.15, .8, v)); quad(box(sx + sk[0], 570 + sk[1] + (1 - sm(0, .85, v)) * 46 + flut, sw, 110), box(0, (sh * 2 + 110 * i) / TH, 1, 110 / TH), 1, tex.inside); };
+        const raised = (k, i) => { const v = w[k]; if (v < .06) return; const flut = k === 'rr' ? LA.flutter(performance.now()) * 9 * sm(.55, 1, v) * sm(.6, .95, pose.rr) : 0; gl.uniform1f(P2.u('dim'), .3 + .72 * sm(.15, .8, v)); const go = 1 - sm(0, .9, v), wd = 1 - .16 * go; // the middle leads, the edges follow; a little narrower on the way
+          sheet(sx + sk[0] + sw * (1 - wd) / 2, 570 + sk[1] + go * 46, sw * wd, 110, (sh * 2 + 110 * i) / TH, (sh * 2 + 110 * i + 110) / TH, c => [0, flut * (1 - c * c * .7) + c * c * go * 16 + live * (1 - c * c) * .7, flut * .25 + c * c * go * 8], tex.inside); };
         raised('tl', 1); raised('rr', 2);
         gl.uniform1f(P2.u('dim'), 1.04 * dark); quad(box(sx + sk[0], sy + sk[1] + lowJ + sink, sw, sh), box(0, sh / TH, 1, sh / TH), 1, tex.inside);
         gl.uniform1f(P2.u('dim'), Math.max(.45, dark)); raised('th', 3); gl.uniform1f(P2.u('dim'), Math.max(.45, dark) * (1 - .85 * sm(.3, .9, w.oo))); quad(box(sx + sk[0], sy + sk[1] + 6 * w.f, sw, sh), box(0, 0, 1, sh / TH), 1, tex.inside);
@@ -131,25 +135,24 @@
     const pick = (when, max) => { const want = Math.random() < .75; if (first) { const f = first; first = null; const g = G.find(q => q.name === f + ' (full)'); if (g) { recent.push(g.base); return g; } } const c = G.filter(g => (max || g.soft !== want) && g.when.includes(when) && g.ms < (max || 1e9) && !recent.includes(g.base)); if (!c.length) return null; const g = c[Math.floor(Math.random() * c.length)]; recent.push(g.base); if (recent.length > (when === 't' ? 5 : 9)) recent.shift(); return g; };
     const start = (g, t) => { if (g) { play.push({ g, t }); if (play.length > 6) play.shift(); } };
     const api = { canvas: cv, controls: C, render, playing: play, info: () => out, ready: Promise.all([T('base', false), T('mouths', false), T('blink', false), T('inside', true)]).then(() => { ready = 1; render(); }),
-      set(p, beat) { pose = p; SF = LA.speechFace(p); pro = beat || { brow: 0, nod: 0 }; if (api.still) render(); },
+      set(p, beat) { pose = p; SF = LA.speechFace(p); for (const k in SF) SF[k] *= .7; pro = beat || { brow: 0, nod: 0 }; if (api.still) render(); },
       close(on, now) { zoomTo = on ? 1 : 0; if (now) zoom = zoomTo; }, get zoom() { return zoom; }, get speech() { return SF; }, reach: () => FD,
       // what she is doing: i waiting, l listening, h pleased, e encouraging (pleased and encouraging fade back to waiting)
       mood(m, ms) { if (m === mood && !ms) return; mood = m; first = FIRST[m] ? FIRST[m][Math.floor(Math.random() * FIRST[m].length)] : null; moodEnd = ms ? last + ms : 0; ng = first ? last + 60 : Math.min(ng, last + 120); },
-      beat(t) { if (!calm && t - lastBeat > 1300) { lastBeat = t; start(pick('t', 1300), t); } }, // a strong syllable
+      beat() {}, // strong syllables: only the brows and a small nod, see prosody
       gesture(g, t) { start(typeof g === 'string' ? G.find(q => q.name === g) : g, t ?? last); },
       idle(t, talking) {
         const dt = Math.min(60, t - last); last = t; if (moodEnd && t > moodEnd) { mood = 'i'; moodEnd = 0; } if (t > nb) { bt = t; nb = t + 2300 + Math.random() * 3300; } const e = t - bt, auto = e < 90 ? sm(0, 90, e) : e < 120 ? 1 : 1 - sm(120, 280, e);
-        if (t > gt) { gt = t + 1200 + Math.random() * 2600; glance = Math.random() < (mood === 'l' ? .8 : .55) ? [0, 0] : [(Math.random() - .5) * .9, (Math.random() - .5) * .6]; } L0.gx += (glance[0] - L0.gx) * Math.min(1, dt / 45); L0.gy += (glance[1] - L0.gy) * Math.min(1, dt / 45);
-        if (!calm && !talking && t > ng) { start(pick(mood), t); ng = t + (mood === 'i' ? 900 + Math.random() * 1500 : 900 + Math.random() * 900); }
-        if (!calm && t > nm) { start(LA.microPick(talking, mood), t); nm = t + 220 + Math.random() * 620; } // a steady trickle of tiny movements
-        zoom += (Math.max(zoomTo, talking && !calm ? .2 : 0) - zoom) * Math.min(1, dt / (zoomTo ? 160 : 420));
+        if (t > gt) { gt = t + 1200 + Math.random() * 2600; glance = Math.random() < .75 ? [0, 0] : [(Math.random() - .5) * .5, (Math.random() - .5) * .3]; } L0.gx += (glance[0] - L0.gx) * Math.min(1, dt / 45); L0.gy += (glance[1] - L0.gy) * Math.min(1, dt / 45);
+        // no small face movements by themselves: they made her skin crawl. At rest she only blinks, breathes and looks at you
+        zoom += (Math.max(zoomTo, 0) - zoom) * Math.min(1, dt / (zoomTo ? 160 : 420));
         for (const k in C) C[k] = 0;
         for (let i = play.length - 1; i >= 0; i--) { const u = (t - play[i].t) / play[i].g.ms; if (u >= 1) play.splice(i, 1); else if (u >= 0) LA.gestureAt(play[i].g, u, C); }
         for (const c in C) if (!/^(blink|yaw|roll|pitch)/.test(c)) C[c] *= 1.25;
         for (const c of ['smileL','smileR','cheekL','cheekR','squintL','squintR','browL','browR','browInL','browInR','wideL','wideR','roll','pitch','earL','earR']) { look[c] = (look[c] || 0) + ((LOOK[mood][c] || 0) - (look[c] || 0)) * Math.min(1, dt / 260); C[c] = c === 'roll' || c === 'pitch' ? C[c] + look[c] : C[c] + look[c] * Math.max(0, 1 - Math.abs(C[c]) * .8); }
-        const s = (p, a) => Math.sin(t / p + a), k = talking ? 1.5 : 1; C.yaw += (.10 * s(2300, 0) + .05 * s(870, 1)) * k; C.pitch += (.09 * s(1900, 2) + (talking ? .06 * s(410, 0) : 0)) * k; C.roll += .010 * s(3100, 1) * k; C.breath += .5 + .5 * s(1150, 0); C.shoulders += .12 * s(1150, 0);
-        C.browL += .5 * pro.brow; C.browR += .47 * pro.brow; C.forehead += .3 * pro.brow; C.lidUpL += .25 * pro.brow; C.lidUpR += .25 * pro.brow; C.pitch += .42 * pro.nod;
-        L0.bl += ((talking ? .12 + .1 * s(760, 2) : .05 * s(2700, 0)) - L0.bl) * .08; C.browL += L0.bl; C.browR += L0.bl * .9; C.gazeX += L0.gx; C.gazeY += L0.gy; C.blink = Math.max(auto, clamp(C.blink, 0, 1));
+        const s = (p, a) => Math.sin(t / p + a), k = calm ? 0 : 1; C.yaw += .04 * s(3700, 0) * k; C.pitch += .03 * s(2900, 2) * k; C.roll += .003 * s(4700, 1) * k; C.breath += .5 + .4 * s(1250, 0);
+        C.browL += .32 * pro.brow; C.browR += .3 * pro.brow; C.pitch += .22 * pro.nod;
+        C.gazeX += L0.gx; C.gazeY += L0.gy; C.blink = Math.max(auto, clamp(C.blink, 0, 1));
         // the ears and neck go along with a big smile or a strong sound
         C.earL += .35 * C.smileL; C.earR += .35 * C.smileR; C.neckTense += .5 * clamp(pose.spread, 0, 1) * (pose.open > .05 ? 1 : 0);
         for (const k2 in C) C[k2] = clamp(C[k2], k2 === 'breath' ? -1 : -1.3, k2 === 'breath' ? 2 : 1.3); C.roll = clamp(C.roll, -.07, .07); render();
