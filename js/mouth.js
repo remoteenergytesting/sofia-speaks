@@ -1,0 +1,110 @@
+/* MOUTH VIEW: the head cut down the middle, seen from the side, facing left. Bones, teeth, muscle and airways are drawn in simple form; the tongue, lips, jaw and soft roof move with the same numbers as her face. */
+(function () {
+  const LA = window.LA; let uid = 0;
+  // the lower jaw swings on a hinge near the ear
+  const HX = 330, HY = 150;
+  const jr = (x, y, jaw) => { const a = jaw * .15, dx = x - HX, dy = y - HY; return [HX + dx * Math.cos(a) + dy * Math.sin(a), HY - dx * Math.sin(a) + dy * Math.cos(a)]; };
+  LA.Mouth = function (el) {
+    const u = 'm' + (++uid), n = v => v.toFixed(1), pt = p => n(p[0]) + ' ' + n(p[1]);
+    const g3 = (id, x1, y1, x2, y2, ...st) => `<linearGradient id="${u}${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${st.map((c, i) => `<stop offset="${i / (st.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient>`;
+    const spine = [0,1,2,3,4,5,6].map(i => { const y = 128 + i * 43, x = 337 + Math.abs(i - 3) * 1.6; return `<path d="M${x+3} ${y} Q${x+18} ${y+4} ${x+34} ${y} Q${x+38} ${y+17} ${x+34} ${y+34} Q${x+18} ${y+30} ${x+3} ${y+34} Q${x-2} ${y+17} ${x+3} ${y}Z" fill="url(#${u}b)" stroke="#bfa27a" stroke-width="1.2"/><path d="M${x+4} ${y+35} Q${x+18} ${y+32} ${x+33} ${y+35} L${x+33} ${y+42} Q${x+18} ${y+46} ${x+4} ${y+42}Z" fill="#cfdde2" stroke="#a9bcc4" stroke-width=".8"/>`; }).join('');
+    el.innerHTML = `<svg viewBox="24 38 346 354" role="img" aria-label="Side view inside the mouth" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        ${g3('t', 0, 150, 0, 330, '#ee8f8c', '#d9666b', '#a83f4a')}${g3('m', 70, 0, 370, 0, '#d98d80', '#c97a70')}${g3('c', 100, 0, 320, 0, '#4a1420', '#6d2430', '#571a26')}
+        ${g3('n', 0, 104, 0, 176, '#7d3843', '#a4555e')}${g3('b', 0, 100, 0, 420, '#f7ecd3', '#ecd9b4')}${g3('e', 106, 0, 132, 0, '#ffffff', '#fbf8ef', '#e3ddcd')}${g3('l', 74, 0, 116, 0, '#e58a86', '#c9595f', '#a8444b')}
+        <radialGradient id="${u}g"><stop offset="0" stop-color="#ffd23f" stop-opacity=".95"/><stop offset=".5" stop-color="#ffd23f" stop-opacity=".45"/><stop offset="1" stop-color="#ffd23f" stop-opacity="0"/></radialGradient>
+        <pattern id="${u}p" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#d8ba8c"/><circle cx="5.5" cy="5" r=".8" fill="#dcc296"/></pattern>
+        <marker id="${u}a" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#2b7fff"/></marker>
+        <clipPath id="${u}k"><path class="skinC" d=""/></clipPath><clipPath id="${u}q"><path class="tongueC" d=""/></clipPath><clipPath id="${u}v"><path class="cavC" d=""/></clipPath>
+      </defs>
+      <rect x="-400" y="-100" width="1300" height="700" fill="#eef4fb"/>
+      <g clip-path="url(#${u}k)"><path class="skin" fill="url(#${u}m)" d=""/><path class="skin" fill="none" stroke="#f5dca0" stroke-width="26" d=""/><path class="skin" fill="none" stroke="#ecb795" stroke-width="13" d=""/><path class="skin" fill="none" stroke="#c98a68" stroke-width="3" d=""/>
+        <path d="M128 112 C160 92 230 86 300 96 C326 100 340 112 340 124 L322 128 C306 112 272 104 226 103 C180 101 150 110 128 126Z" fill="url(#${u}b)" stroke="#bfa27a" stroke-width="1.2"/><path d="M268 95 C286 84 316 90 320 104 C304 104 284 104 268 101Z" fill="#7d3843" stroke="#bfa27a"/>
+        <path d="M176 78 C210 64 310 62 420 86 C560 116 760 120 900 110 L900 -100 L214 -100 C206 0 150 74 176 78Z" fill="#cfa9a4" opacity=".75"/><path d="M112 112 C120 122 116 134 108 142" fill="none" stroke="#cfdde2" stroke-width="7" stroke-linecap="round"/></g>
+      <path d="M84 170 C90 160 88 150 100 142 C112 122 160 106 226 108 C278 110 314 128 322 158 L322 186 L306 200 L286 186 C262 158 220 138 186 137 C160 138 146 146 128 148 C112 150 106 160 99 172Z" fill="url(#${u}n)" stroke="#8d434c" stroke-width="1.2"/>
+      <g fill="#cf7d82" stroke="#93464f" stroke-width="1"><path d="M172 113 C200 108 240 110 262 119 C268 123 262 127 254 125 C230 119 200 119 180 121 C170 121 166 116 172 113Z"/><path d="M142 124 C180 118 238 121 272 134 C280 139 272 144 262 140 C230 129 184 129 154 133 C142 134 134 128 142 124Z"/><path d="M126 138 C168 128 226 130 262 145 C268 150 260 153 250 149 C220 137 172 138 140 145 C126 147 118 142 126 138Z"/></g>
+      <path class="cav" fill="url(#${u}c)" d=""/>
+      <g clip-path="url(#${u}v)"><path d="M128 183 L142 176 L160 160 L190 148 L220 149 L250 160 L244 178 C216 166 186 166 164 178 L136 200Z" fill="#8a3a45"/><g fill="#a2857c" stroke="#5b2029" stroke-width="1" opacity=".7"><path d="M134 184 q10 -8 17 -7 l3 20 q-3 8 -8 3 q-7 6 -10 -2Z"/><path d="M153 174 q11 -7 20 -5 l2 21 q-3 8 -9 3 q-7 6 -11 -2Z"/><path d="M175 168 q12 -5 23 -3 l1 21 q-4 7 -11 2 q-8 6 -12 -2Z"/><path d="M200 165 q12 -2 23 2 l-1 20 q-5 6 -11 1 q-8 5 -11 -3Z"/></g></g>
+      <path d="M108 184 L107 163 C112 153 126 151 140 148 C160 141 172 138 188 138 C208 137 232 141 252 151 L250 160 C224 147 206 146 190 147 C176 148 160 156 148 169 C140 176 134 178 126 183Z" fill="url(#${u}b)" stroke="#bfa27a" stroke-width="1.2"/>
+      <path d="M112 178 L111 164 C116 157 128 155 142 152 C164 145 180 142 196 142 C214 142 230 145 244 151 C222 144 204 143 190 144 C172 146 158 154 146 166 C138 173 130 176 124 179Z" fill="url(#${u}p)"/>
+      <path class="gum" d="M107 172 C105 180 107 184 110 185 L127 185 L142 176 L160 160 L190 148 L220 149 L250 160 L250 155 C222 142 206 142 190 143 C172 145 158 156 142 169 L126 178 L112 178Z" fill="#e58d92" stroke="#b9606a" stroke-width=".8"/>
+      <path d="M143 173 q2 -5 5 -4 M151 166 q2 -5 5 -4 M160 158 q2 -5 5 -3" fill="none" stroke="#b9606a" stroke-width="1.4" stroke-linecap="round"/>
+      <path class="velumM" fill="none" stroke="#b9525c" stroke-width="2" stroke-dasharray="1 0" d=""/>
+      <path class="velum" fill="#e27f86" stroke="#a8444f" stroke-width="1.2" d=""/><path class="velumL" fill="none" stroke="#b9525c" stroke-width="1.4" d=""/>
+      <path d="M322 118 C318 190 318 260 322 460 L900 460 L900 96 L330 96Z" fill="url(#${u}m)"/><path d="M319 128 C314 190 314 260 318 460 L334 460 C330 260 330 190 334 128Z" fill="#b9525c"/><path d="M325 128 C321 190 321 260 325 460 M330 128 C326 190 326 260 330 460" fill="none" stroke="#9c404a" stroke-width="1"/>
+      ${spine}
+      <path class="floor" fill="#b9525c" stroke="#8d3a44" stroke-width="1" d=""/><path class="floorL" fill="none" stroke="#93404a" stroke-width="1" d=""/>
+      <path class="jawbone" fill="url(#${u}b)" stroke="#bfa27a" stroke-width="1.6" d=""/><path class="marrow" fill="url(#${u}p)" d=""/><path class="lgum" fill="#e58d92" stroke="#b9606a" stroke-width=".8" d=""/>
+      <path class="lroot" fill="#f3e2b8" stroke="#bfa27a" stroke-width="1" d=""/><path class="ltooth" fill="url(#${u}e)" stroke="#a9a294" stroke-width="1.1" d=""/><path class="lpulp" fill="none" stroke="#e0727a" stroke-width="2" stroke-linecap="round" d=""/>
+      <path class="tongue" fill="url(#${u}t)" stroke="#8d333f" stroke-width="1.6" stroke-linejoin="round" d=""/>
+      <g clip-path="url(#${u}q)"><path class="fib" fill="none" stroke="#a8404b" stroke-width="1.3" opacity=".55" d=""/><path class="fib2" fill="none" stroke="#b34a54" stroke-width="1.2" opacity=".5" d=""/><path class="ttop" fill="none" stroke="#f6aaa5" stroke-width="9" stroke-linejoin="round" d=""/><path class="pap" fill="none" stroke="#e58a87" stroke-width="4" stroke-dasharray="1.6 3" d=""/><path class="shine" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".55" d=""/></g>
+      <path class="epi" fill="#efb9a6" stroke="#a8444f" stroke-width="1.3" stroke-linejoin="round" d=""/>
+      <ellipse cx="269" cy="338" rx="8" ry="5" fill="url(#${u}b)" stroke="#bfa27a" stroke-width="1.2" transform="rotate(18 269 338)"/><path d="M264 350 Q258 366 266 386 L275 386 Q271 366 275 352Z M312 356 q8 -3 8 6 l0 22 l-7 0Z" fill="#cfdde2" stroke="#93a9b2" stroke-width="1.1"/>
+      <path class="fold" fill="#f7ded6" stroke="#b9525c" stroke-width="1" d="M277 364 L299 368 L278 374Z M318 364 L300 368 L317 374Z"/><path d="M279 358 L290 360 L279 363Z M317 358 L308 360 L317 363Z" fill="#d9777e"/>
+      <path d="M112 180 Q118 168 131 157 Q136 156 134 161 Q130 172 127 183Z" fill="#f3e2b8" stroke="#bfa27a" stroke-width="1"/><path d="M109 180 C108 192 108 200 110 207 Q112 213 117 209 C122 200 125 192 127 183 Q118 177 109 180Z" fill="url(#${u}e)" stroke="#a9a294" stroke-width="1.1"/><path d="M118 190 Q122 174 131 161" fill="none" stroke="#e0727a" stroke-width="2" stroke-linecap="round"/><path d="M111.500 186 Q110.500 196 112 204" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+      <path class="ulip" fill="url(#${u}l)" stroke="#94383f" stroke-width="1.2" d=""/><path class="ulipM" fill="#a8434c" opacity=".55" d=""/><path class="llip" fill="url(#${u}l)" stroke="#94383f" stroke-width="1.2" d=""/><path class="llipM" fill="#a8434c" opacity=".55" d=""/><path class="lipS" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".5" d=""/>
+      <circle class="spot" r="24" fill="url(#${u}g)" cx="-99" cy="-99"/>
+      <path class="air" fill="none" stroke="#2b7fff" stroke-width="3.4" stroke-dasharray="7 7" stroke-linecap="round" marker-end="url(#${u}a)" d=""/>
+      <g class="voice"><path class="buzz" fill="none" stroke="#7b3ff2" stroke-width="3" stroke-linecap="round" d="M284 351 q5 -7 10 0 t10 0 t10 0"/></g>
+      <g class="labels" font-family="system-ui,sans-serif" font-size="11.500" font-weight="650" fill="#1f2c3d" stroke="#fff" stroke-width="3.2" stroke-linejoin="round" paint-order="stroke">
+        <text x="190" y="128" text-anchor="middle">nose passage</text><text x="206" y="160" text-anchor="middle" font-size="10.500">roof of mouth</text><text x="284" y="150" text-anchor="middle" font-size="10.500">soft roof</text>
+        <text class="lbT" x="200" y="246" text-anchor="middle" font-size="13">tongue</text><text x="84" y="193" text-anchor="end">top teeth ›</text><text class="lbL" x="82" y="240" text-anchor="end">lips ›</text><text class="lbJ" x="78" y="290" text-anchor="end" font-size="10.500">jaw bone ›</text><text x="326" y="300" font-size="10.500">throat</text><text x="222" y="372" font-size="10.500">voice box ›</text>
+      </g>
+    </svg>`;
+    const q = s => el.querySelector(s), cache = {}, set = (s, d) => (cache[s] || (cache[s] = [...el.querySelectorAll(s)])).forEach(e => e.setAttribute('d', d));
+    function draw(p, info, time) {
+      const J = (x, y) => jr(x, y, p.jaw), pro = p.round * 19, gap = p.open * 34 * (1 - p.tuck);
+      // lips: pushed out and thick when rounded, rolled in over the teeth when pressed, pulled back when spread
+      const pr = p.press, back = p.spread * 4 + pr * 5, thick = 1 + p.round * .28 - pr * .38 - p.spread * .12, uy = 209 - p.tuck * 5 + pr * 1.5, ux = 98 - pro + back;
+      const ly = p.tuck > .02 ? (uy + gap) * (1 - p.tuck) + 209 * p.tuck : uy + gap, lx = 100 - pro * .92 + back + p.tuck * 12 + p.jaw * 5;
+      const ub = ux - 11 * thick, uh = 24 * thick;
+      set('.ulip', `M107 178 C100 180 ${n(ub+3)} ${n(uy-uh)} ${n(ub)} ${n(uy-uh*.5)} C${n(ub-2)} ${n(uy-uh*.14)} ${n(ux-4)} ${n(uy)} ${n(ux+3)} ${n(uy)} C${n(ux+9)} ${n(uy)} 107 ${n(uy-5)} 109 ${n(uy-12)} L109 184Z`);
+      set('.ulipM', `M106 184 C100 188 ${n(ux+1)} ${n(uy-uh*.72)} ${n(ux+1)} ${n(uy-uh*.4)} C${n(ux+2)} ${n(uy-6)} 106 ${n(uy-10)} 107 ${n(uy-16)}Z`);
+      const g1 = J(111, 240), ch0 = J(97, 248), lh = 26 * thick, lb = lx - 11 * thick;
+      set('.llip', `M${n(lx+4)} ${n(ly)} C${n(lx-4)} ${n(ly)} ${n(lb-1)} ${n(ly+lh*.16)} ${n(lb)} ${n(ly+lh*.5)} C${n(lb+2)} ${n(ly+lh*.86)} ${n(ch0[0]-3)} ${n(ch0[1]-8)} ${pt(ch0)} L${pt(g1)} C${n(g1[0]-1)} ${n(g1[1]-14)} ${n(lx+11)} ${n(ly+4)} ${n(lx+4)} ${n(ly)}Z`);
+      set('.llipM', `M${n(lx+4)} ${n(ly+6)} C${n(lx-1)} ${n(ly+8)} ${n(lx-1)} ${n(ly+lh*.6)} ${n(ch0[0]+4)} ${n(ch0[1]-6)} L${n(g1[0]-2)} ${n(g1[1]-4)} C${n(lx+9)} ${n(ly+18)} ${n(lx+9)} ${n(ly+10)} ${n(lx+4)} ${n(ly+6)}Z`);
+      set('.lipS', `M${n(ub+3.5)} ${n(uy-uh*.52)} Q${n(ub+2)} ${n(uy-uh*.3)} ${n(ub+5)} ${n(uy-uh*.14)} M${n(lb+4)} ${n(ly+lh*.24)} Q${n(lb+2.5)} ${n(ly+lh*.4)} ${n(lb+4)} ${n(ly+lh*.58)}`);
+      // face outline: fixed top, chin on the jaw; the chin comes up when the lips press
+      const cu = pr * 4, up = q => [q[0], q[1] - cu], c1 = up(J(90, 264)), c2 = up(J(86, 288)), c3 = up(J(112, 309)), c4 = J(170, 320), c5 = J(222, 324);
+      const skin = `M900 -60 L200 -60 C192 -10 168 26 150 40 C124 60 112 84 108 104 C104 118 100 124 90 138 C80 150 66 160 70 168 C74 176 90 172 99 178 L${n(ub+4)} ${n(uy-uh*.7)} L109 ${n(uy-8)} L112 214 L${n(lx+2)} ${n(ly+6)} L${n(lb+3)} ${n(ly+lh*.7)} L${pt(ch0)} C${n(ch0[0]+4)} ${n(ch0[1]+6)} ${pt(c1)} ${pt(c1)} C${n(c1[0]-8)} ${n(c1[1]+8)} ${pt(c2)} ${pt(c2)} C${n(c2[0]+2)} ${n(c2[1]+14)} ${pt(c3)} ${pt(c3)} C${pt(c3)} ${pt(c4)} ${pt(c5)} C250 ${n(c5[1]+4)} 254 350 254 460 L900 460Z`;
+      set('.skin', skin); set('.skinC', skin);
+      const f1 = J(128, 250), f2 = J(150, 272), f3 = J(200, 296), lt = J(121, 214);
+      const cav = `M109 ${n(uy-4)} L118 206 L126 183 L142 175 L160 159 L190 147 L220 148 L250 159 L292 166 L322 160 L320 460 L282 460 C278 372 282 344 278 326 L${pt(f3)} L${pt(f2)} L${pt(f1)} L${pt(lt)} L${pt(J(112, 242))} L${n(lx+3)} ${n(ly+1)} L${n(ux)} ${n(uy-1)}Z`; set('.cav', cav); set('.cavC', cav);
+      // lower jaw: bone, tooth with its root, gum. All of it swings together
+      const P = a => a.map(v => J(v[0], v[1])), W = a => { const v = P(a); return `M${pt(v[0])} ` + v.slice(1).reduce((o, k, i, l) => i % 2 ? o : o + `Q${pt(k)} ${pt(l[i+1])} `, ''); };
+      set('.jawbone', W([[110,250],[122,240],[134,248],[140,262],[147,276],[150,296],[128,301],[104,302],[102,284],[103,270],[110,250]]) + 'Z');
+      set('.marrow', W([[113,258],[122,248],[131,254],[135,266],[141,278],[143,291],[127,295],[109,296],[107,284],[107,270],[113,258]]) + 'Z');
+      set('.lroot', W([[113,240],[114,262],[125,284],[129,285],[129,280],[130,262],[131,240]]) + 'Z');
+      set('.ltooth', W([[114,215],[117,211],[120,214],[127,226],[132,243],[122,247],[112,243],[111,228],[114,215]]) + 'Z');
+      set('.lpulp', W([[121,234],[122,258],[126,276]])); set('.lgum', W([[108,252],[106,243],[112,241],[122,246],[132,241],[139,246],[143,266],[137,258],[132,250],[122,253],[113,249],[110,250],[108,252]]) + 'Z');
+      const h1 = J(146, 284), h2 = J(138, 298);
+      set('.floor', `M${pt(h1)} C${n(h1[0]+40)} ${n(h1[1]+16)} 236 324 266 334 L264 342 C232 336 ${n(h2[0]+44)} ${n(h2[1]+14)} ${pt(h2)}Z`);
+      set('.floorL', `M${n(h1[0]+2)} ${n(h1[1]+4)} C${n(h1[0]+40)} ${n(h1[1]+20)} 234 328 264 337 M${n(h2[0]+4)} ${n(h2[1]-4)} C${n(h2[0]+44)} ${n(h2[1]+9)} 232 332 263 340`);
+      // soft roof: up = nose closed, down = nose open
+      const v = p.velum, U = (x, y) => [x - v * 12 * Math.max(0, (x-262)/50), y + v * 40 * Math.max(0, (x-250)/68)];
+      const vp = [[250,150],[276,160],[300,166],[318,172],[318,192],[304,197],[290,186],[270,171],[250,160]].map(a => U(a[0], a[1]));
+      set('.velum', `M${pt(vp[0])} Q${pt(vp[1])} ${pt(vp[2])} Q${pt(vp[3])} ${pt(vp[4])} Q${pt([vp[4][0]-6, vp[4][1]+8])} ${pt(vp[5])} Q${pt(vp[6])} ${pt(vp[7])} L${pt(vp[8])}Z`);
+      set('.velumL', `M${pt(U(253,155))} Q${pt(U(276,165))} ${pt(U(300,175))} Q${pt(U(310,180))} ${pt(U(312,190))}`);
+      // tongue
+      let T = p.tongue; const nowP = info && info.id && LA.PHONES[info.id];
+      if (nowP && nowP.trill) { const w = Math.sin(time / 26) * 5; T = T.map((a, i) => i === 0 ? [a[0], a[1] + 4 + w] : i === 1 ? [a[0], a[1] + 1.5 + w * .3] : a); }
+      const top = LA.tongueTop(T, p.velum), tip = top[0], e1 = J(146, 262), e2 = J(196, 292), ex = Math.max(tip[0] + 2, J(137, 236)[0]), line = top.slice(1).map(pt).join(' L');
+      const body = `M${pt(tip)} L${line} C300 296 294 318 284 336 C262 334 236 316 ${pt(e2)} C${n(e2[0]-26)} ${n(e2[1]-6)} ${n(ex+2)} ${n(Math.max(e1[1]-6, tip[1]+34))} ${n(ex)} ${n(tip[1]+13)} Q${n(tip[0]-3)} ${n(tip[1]+5)} ${pt(tip)}Z`;
+      set('.tongue', body); set('.tongueC', body); set('.ttop', `M${pt(tip)} L${line}`); set('.pap', `M${pt(tip)} L${line}`);
+      // muscle: a fan from the back of the chin up to the surface, and layers that run along the tongue
+      const N = top.length, at = f => top[Math.min(N - 1, Math.round(f * (N - 1)))], o = J(152, 284), shift = (d, a, b2) => { let r = ''; for (let f = a; f <= b2 + .001; f += .05) { const k = at(f); r += (r ? ' L' : 'M') + n(k[0] + d * .25 + (o[0] + 40 - k[0]) * d * .002) + ' ' + n(k[1] + d); } return r; };
+      let fan = ''; for (let f = .1; f < .99; f += .075) { const k = at(f), m = [(o[0] + k[0]) / 2 + (f - .4) * 34, (o[1] + k[1]) / 2 + 10]; fan += `M${pt(o)} Q${pt(m)} ${n(k[0])} ${n(k[1]+9)} `; }
+      set('.fib', fan); set('.fib2', shift(12, .08, .9) + ' ' + shift(17, .12, .86) + ' ' + shift(23, .18, .8)); set('.shine', shift(3.2, .1, .42));
+      const ro = T[5]; set('.epi', `M${n(ro[0]+4)} 322 C${n(ro[0]+4)} 306 ${n(ro[0]+8)} 292 ${n(Math.min(312, ro[0]+18))} 282 C${n(Math.min(317, ro[0]+24))} 283 ${n(Math.min(316, ro[0]+22))} 290 ${n(ro[0]+17)} 298 C${n(ro[0]+12)} 310 ${n(ro[0]+11)} 326 284 344Z`);
+      q('.lbT').setAttribute('x', n((T[2][0]+T[3][0])/2)); q('.lbT').setAttribute('y', n((T[2][1]+T[3][1])/2 + 58)); q('.lbL').setAttribute('y', n(ly + 26)); { const jb = J(80, 272); q('.lbJ').setAttribute('x', n(jb[0])); q('.lbJ').setAttribute('y', n(jb[1] + 12)); }
+      // where it happens, the air, the voice
+      const s = q('.spot'), on = nowP && nowP.spot; const sp = on === 'lips' ? [ux - 1, uy + gap/2] : on === 'teeth' ? [110, 208] : on;
+      s.setAttribute('cx', sp ? n(sp[0]) : -99); s.setAttribute('cy', sp ? n(sp[1]) : -99);
+      let air = ''; if (nowP && nowP.type !== 'pause') { if (nowP.nasal) air = 'M306 330 C306 250 314 196 304 160 C264 114 160 104 106 140 L86 182'; else if (!nowP.stop || /^[lɾrʎ]$/.test(nowP.id)) air = `M${n(ux-14)} ${n((uy+ly)/2)} L${n(ux-36)} ${n((uy+ly)/2+2)}`; }
+      set('.air', air); q('.air').setAttribute('stroke-dashoffset', n(-time / 22));
+      const vo = nowP && nowP.type !== 'pause' && p.voice > .5; q('.buzz').setAttribute('opacity', vo ? 1 : .18); q('.buzz').setAttribute('transform', vo ? `translate(0 ${n(Math.sin(time/22)*1.6)})` : '');
+    }
+    draw(LA.pose('_'), null, 0);
+    return { set: draw, labels: on => q('.labels').style.display = on ? '' : 'none' };
+  };
+})();
