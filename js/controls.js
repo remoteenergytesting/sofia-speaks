@@ -37,12 +37,48 @@
   one('swallow',   [521, 800, 48, 74, 0, -10, 0, .08]);
   one('shoulders', [200, 1000, 330, 210, 0, -13, 0, 0], [834, 1000, 330, 210, 0, -13, 0, 0]);
   both('ear', [318, 470, 42, 96, -2.5, -5, 0, 0]);
+  // the rest of the face's muscles, one by one (numbers = action units of the Facial Action Coding System, see FACE-MOVEMENTS.md)
+  both('browMid',  [426, 354, 74, 60, 0, -8, 0, 0]);                                                   // 2, middle part
+  both('browTail', [352, 374, 44, 44, -2, -10, 0, 0]);                                                   // 2, outer end
+  both('browDrop', [356, 380, 50, 42, 1, 8, 0, 0], [350, 398, 34, 14, 0, 0, 0, -.06]);                   // 4, outer end
+  one('forehead',  [517, 290, 190, 74, 0, -6, 0, 0], [517, 298, 150, 9, 0, 0, 0, -.07], [517, 272, 150, 9, 0, 0, 0, -.06]);
+  one('scalp',     [517, 205, 230, 130, 0, -6, 0, 0]);
+  one('procerus',  [517, 384, 34, 42, 0, 7, 0, 0], [517, 400, 26, 9, 0, 0, 0, -.13]);                     // 4, between the brows
+  both('lidUp',    [425, 391, 48, 17, 0, -5, 0, 0]);                                                     // 5
+  both('lidTight', [427, 422, 50, 16, 0, -5, 0, 0]);                                                     // 7
+  both('lidDroop', [425, 391, 48, 16, 0, 4.5, 0, 0]);                                                    // 41
+  both('crow',     [350, 420, 40, 40, 5, -2, 0, 0], [346, 420, 28, 30, 0, 0, 0, -.1]);                    // 6, outer corner
+  both('underEye', [427, 448, 54, 20, 0, -3, .03, .06]);
+  both('temple',   [318, 385, 40, 62, -3, -2, 0, .04]);
+  both('sneer',    [478, 482, 44, 60, 0, -5, 0, 0], [474, 478, 14, 30, 0, 0, 0, -.12]);                   // 9, one side
+  one('noseNarrow',[488, 520, 26, 28, 4.5, 0, 0, -.04], [546, 520, 26, 28, -4.5, 0, 0, -.04]);            // 39
+  one('philtrum',  [517, 548, 20, 24, 0, 0, -.06, -.09]);
+  both('upperLip', [480, 558, 38, 36, -1, -6, 0, 0], [456, 530, 18, 36, 0, -3, 0, -.07]);                 // 10
+  both('nasolabial',[440, 540, 34, 58, -3, -4, 0, 0], [434, 542, 13, 44, 0, 0, 0, -.13]);                 // 11
+  both('sharpUp',  [441, 572, 62, 62, 1, -8, 0, 0], [426, 546, 30, 30, 0, 0, 0, .06]);                  // 13
+  both('lowerLip', [482, 612, 40, 32, -1.5, 6, 0, 0]);                                                   // 16
+  one('funnel',    [517, 562, 62, 30, 0, -4, .04, .04], [517, 610, 62, 32, 0, 4.5, .05, .05], [447, 584, 46, 40, 5, 0, 0, 0], [587, 584, 46, 40, -5, 0, 0, 0]); // 22
+  one('tighten',   [517, 566, 84, 20, 0, 3, 0, -.03], [517, 604, 84, 22, 0, -3.5, 0, -.03]);               // 23
+  one('pressLips', [517, 566, 88, 18, 0, 3, 0, -.03], [517, 602, 88, 20, 0, -3.5, 0, 0], [517, 624, 60, 13, 0, 0, 0, -.1], [434, 584, 16, 20, 0, 0, 0, -.12], [600, 584, 16, 20, 0, 0, 0, -.12]); // 24
+  one('lipSuck',   [517, 566, 84, 22, 0, 4.5, 0, -.05], [517, 604, 84, 24, 0, -6, 0, -.05]);               // 28
+  one('lipBite',   [517, 606, 48, 24, 0, -7, 0, -.05]);                                                  // 32
+  both('cornerIn', [441, 581, 44, 36, 7, 0, 0, 0]);                                                      // 18, one side
+  both('cornerOut',[441, 581, 60, 42, -8, 1, 0, 0], [420, 582, 14, 24, 0, 0, 0, -.08]);                   // 20, one side
+  one('jawForward',[521, 668, 110, 74, 0, -3, .05, .05]);                                                // 29
+  both('jawClench',[352, 588, 44, 60, -4, 0, .04, .09]);                                                 // 31
+  both('tongueIn', [418, 602, 30, 32, -5, 0, .12, .1]);                                                  // 36, tongue pushes the cheek
+  one('chinDown',  [521, 668, 100, 70, 0, 6, 0, 0]);
+  one('chinDimple',[500, 662, 24, 26, 0, 0, 0, -.09], [542, 662, 24, 26, 0, 0, 0, -.09], [521, 646, 46, 18, 0, 0, 0, -.07]); // 17, skin
+  both('jowl',     [384, 652, 56, 58, 0, -4, 0, -.03]);
+  both('platysma', [432, 742, 42, 80, -3, 4, 0, -.06], [450, 760, 10, 70, 0, 0, 0, .05]);                 // 21, one side
+  both('shoulder', [200, 1000, 330, 210, 0, -13, 0, 0]);
+  one('throatLow', [521, 806, 48, 74, 0, 8, 0, -.05]);
   // overall strength: a guide has to be seen, so a little more than life
-  for (const k in F) F[k] = F[k].map(q => q.map((v, i) => i < 4 ? v : v * (i < 6 ? (/^(wide|squint|brow)/.test(k) ? 1.35 : 1.6) : 1.35)));
+  for (const k in F) F[k] = F[k].map(q => q.map((v, i) => i < 4 ? v : v * (i < 6 ? (/^(wide|squint|brow|lid)/.test(k) ? 1.35 : 1.6) : 1.35)));
   LA.FACE_FIELDS = F;
   // these are worked out in the player itself
-  LA.FACE_OTHER = ['browL', 'browR', 'blink', 'blinkL', 'blinkR', 'grin', 'gazeX', 'gazeY', 'yaw', 'pitch', 'roll', 'breath'];
+  LA.FACE_OTHER = ['browL', 'browR', 'blink', 'blinkL', 'blinkR', 'grin', 'gazeX', 'gazeY', 'yaw', 'pitch', 'roll', 'breath', 'near', 'side'];
   LA.FACE_CONTROLS = Object.keys(F).concat(LA.FACE_OTHER);
   // while she speaks the sounds own the mouth, so these step back
-  LA.MOUTH_CONTROLS = new Set(['smileL', 'smileR', 'sadL', 'sadR', 'dimpleL', 'dimpleR', 'stretch', 'pucker', 'lipUp', 'lipDown', 'mouthX', 'chinUp', 'jawX', 'puffL', 'puffR', 'suck']);
+  LA.MOUTH_CONTROLS = new Set(['smileL', 'smileR', 'sadL', 'sadR', 'dimpleL', 'dimpleR', 'stretch', 'pucker', 'lipUp', 'lipDown', 'mouthX', 'chinUp', 'jawX', 'puffL', 'puffR', 'suck', 'upperLipL', 'upperLipR', 'sharpUpL', 'sharpUpR', 'lowerLipL', 'lowerLipR', 'funnel', 'tighten', 'pressLips', 'lipSuck', 'lipBite', 'cornerInL', 'cornerInR', 'cornerOutL', 'cornerOutR', 'jawForward', 'tongueInL', 'tongueInR', 'chinDown', 'philtrum']);
 })();

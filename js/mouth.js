@@ -4,11 +4,17 @@
   // the lower jaw swings on a hinge near the ear
   const HX = 330, HY = 150;
   const jr = (x, y, jaw) => { const a = jaw * .15, dx = x - HX, dy = y - HY; return [HX + dx * Math.cos(a) + dy * Math.sin(a), HY - dx * Math.sin(a) + dy * Math.cos(a)]; };
+  // what to look at, in plain words
+  const where = P => { const s = P.spot, near = P.stop ? 'touches' : 'near'; if (P.type === 'vowel' || P.type === 'glide') return ({ a: 'Jaw drops, tongue lies low', e: 'Tongue forward, half high', 'ɛ': 'Tongue forward, middle low', i: 'Tongue high and forward', o: 'Lips round, tongue pulled back', 'ɔ': 'Lips round, tongue low and back', u: 'Lips push out, tongue high in back', j: 'Tongue high, slides away', w: 'Lips tight and round, then open' })[P.id];
+      if (s === 'lips') return P.stop ? 'Lips press together' : 'Lips almost touch'; if (s === 'teeth') return 'Top teeth rest on the lip'; if (P.trill) return 'Tongue tip flutters on the ridge'; if (P.id === 'ɾ') return 'Tongue tip taps the ridge once'; if (!s) return '';
+      return s[0] < 130 ? `Tongue tip ${near} the top teeth` : s[0] < 150 ? `Tongue tip ${near} the ridge` : s[0] < 175 ? `Tongue ${near} the roof, behind the ridge` : s[0] < 215 ? `Middle of tongue ${near} the roof` : `Back of tongue ${near} the soft roof`; };
+  // always the line of the sound she is making right now; sounds that fly past too fast to read show none. still = a sound is being held, so show its own line at once
+  LA.Cue = () => { let txt = '', id = '', at = -1e9; return (p, time, still) => { if (p !== id) { id = p; at = time; txt = where(LA.PHONES[p]) || ''; } return still || time - at > 90 || time < at ? txt : ''; }; };
   LA.Mouth = function (el) {
     const u = 'm' + (++uid), n = v => v.toFixed(1), pt = p => n(p[0]) + ' ' + n(p[1]);
     const g3 = (id, x1, y1, x2, y2, ...st) => `<linearGradient id="${u}${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${st.map((c, i) => `<stop offset="${i / (st.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient>`;
     const spine = [0,1,2,3,4,5,6].map(i => { const y = 128 + i * 43, x = 337 + Math.abs(i - 3) * 1.6; return `<path d="M${x+3} ${y} Q${x+18} ${y+4} ${x+34} ${y} Q${x+38} ${y+17} ${x+34} ${y+34} Q${x+18} ${y+30} ${x+3} ${y+34} Q${x-2} ${y+17} ${x+3} ${y}Z" fill="url(#${u}b)" stroke="#bfa27a" stroke-width="1.2"/><path d="M${x+4} ${y+35} Q${x+18} ${y+32} ${x+33} ${y+35} L${x+33} ${y+42} Q${x+18} ${y+46} ${x+4} ${y+42}Z" fill="#cfdde2" stroke="#a9bcc4" stroke-width=".8"/>`; }).join('');
-    el.innerHTML = `<svg viewBox="24 38 346 354" role="img" aria-label="Side view inside the mouth" preserveAspectRatio="xMidYMid meet">
+    el.innerHTML = `<svg viewBox="16 70 336 318" role="img" aria-label="Side view inside the mouth" preserveAspectRatio="xMidYMid meet">
       <defs>
         ${g3('t', 0, 150, 0, 330, '#ee8f8c', '#d9666b', '#a83f4a')}${g3('m', 70, 0, 370, 0, '#d98d80', '#c97a70')}${g3('c', 100, 0, 320, 0, '#4a1420', '#6d2430', '#571a26')}
         ${g3('n', 0, 104, 0, 176, '#7d3843', '#a4555e')}${g3('b', 0, 100, 0, 420, '#f7ecd3', '#ecd9b4')}${g3('e', 106, 0, 132, 0, '#ffffff', '#fbf8ef', '#e3ddcd')}${g3('l', 74, 0, 116, 0, '#e58a86', '#c9595f', '#a8444b')}
@@ -39,19 +45,24 @@
       <path class="tongue" fill="url(#${u}t)" stroke="#8d333f" stroke-width="1.6" stroke-linejoin="round" d=""/>
       <g clip-path="url(#${u}q)"><path class="fib" fill="none" stroke="#a8404b" stroke-width="1.3" opacity=".55" d=""/><path class="fib2" fill="none" stroke="#b34a54" stroke-width="1.2" opacity=".5" d=""/><path class="ttop" fill="none" stroke="#f6aaa5" stroke-width="9" stroke-linejoin="round" d=""/><path class="pap" fill="none" stroke="#e58a87" stroke-width="4" stroke-dasharray="1.6 3" d=""/><path class="shine" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".55" d=""/></g>
       <path class="epi" fill="#efb9a6" stroke="#a8444f" stroke-width="1.3" stroke-linejoin="round" d=""/>
-      <ellipse cx="269" cy="338" rx="8" ry="5" fill="url(#${u}b)" stroke="#bfa27a" stroke-width="1.2" transform="rotate(18 269 338)"/><path d="M264 350 Q258 366 266 386 L275 386 Q271 366 275 352Z M312 356 q8 -3 8 6 l0 22 l-7 0Z" fill="#cfdde2" stroke="#93a9b2" stroke-width="1.1"/>
-      <path class="fold" fill="#f7ded6" stroke="#b9525c" stroke-width="1" d="M277 364 L299 368 L278 374Z M318 364 L300 368 L317 374Z"/><path d="M279 358 L290 360 L279 363Z M317 358 L308 360 L317 363Z" fill="#d9777e"/>
+      <g class="larynx"><ellipse cx="269" cy="338" rx="8" ry="5" fill="url(#${u}b)" stroke="#bfa27a" stroke-width="1.2" transform="rotate(18 269 338)"/><path d="M264 350 Q258 366 266 386 L275 386 Q271 366 275 352Z M312 356 q8 -3 8 6 l0 22 l-7 0Z" fill="#cfdde2" stroke="#93a9b2" stroke-width="1.1"/>
+      <path class="foldF" fill="#f7ded6" stroke="#b9525c" stroke-width="1" d="M277 364 L299 368 L278 374Z"/><path class="foldB" fill="#f7ded6" stroke="#b9525c" stroke-width="1" d="M318 364 L300 368 L317 374Z"/><path d="M279 358 L290 360 L279 363Z M317 358 L308 360 L317 363Z" fill="#d9777e"/></g>
       <path d="M112 180 Q118 168 131 157 Q136 156 134 161 Q130 172 127 183Z" fill="#f3e2b8" stroke="#bfa27a" stroke-width="1"/><path d="M109 180 C108 192 108 200 110 207 Q112 213 117 209 C122 200 125 192 127 183 Q118 177 109 180Z" fill="url(#${u}e)" stroke="#a9a294" stroke-width="1.1"/><path d="M118 190 Q122 174 131 161" fill="none" stroke="#e0727a" stroke-width="2" stroke-linecap="round"/><path d="M111.500 186 Q110.500 196 112 204" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
       <path class="ulip" fill="url(#${u}l)" stroke="#94383f" stroke-width="1.2" d=""/><path class="ulipM" fill="#a8434c" opacity=".55" d=""/><path class="llip" fill="url(#${u}l)" stroke="#94383f" stroke-width="1.2" d=""/><path class="llipM" fill="#a8434c" opacity=".55" d=""/><path class="lipS" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".5" d=""/>
+      <g class="mus" fill="none" stroke="#ffb02e" stroke-linecap="round"><path class="mLips" stroke-width="3.2" d=""/><path class="mChin" stroke-width="3" d=""/><path class="mFront" stroke-width="2.6" d=""/><path class="mBack" stroke-width="4" d=""/><path class="mDown" stroke-width="3.4" d=""/><path class="mTip" stroke-width="3.4" d=""/><path class="mSoft" stroke-width="3.6" d=""/></g>
+      <path class="ghost" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="1 5" stroke-linecap="round" opacity="0" d=""/>
       <circle class="spot" r="24" fill="url(#${u}g)" cx="-99" cy="-99"/>
-      <path class="air" fill="none" stroke="#2b7fff" stroke-width="3.4" stroke-dasharray="7 7" stroke-linecap="round" marker-end="url(#${u}a)" d=""/>
+      <path class="touch" fill="none" stroke="#ffe23d" stroke-width="6" stroke-linecap="round" d=""/>
+      <path class="airB" fill="none" stroke="#cfe4ff" stroke-linecap="round" stroke-linejoin="round" stroke-width="9" opacity=".22" d=""/><path class="air" fill="none" stroke="#4da3ff" stroke-width="4" stroke-dasharray="3 9" stroke-linecap="round" stroke-linejoin="round" d=""/><path class="tip" fill="#4da3ff" d=""/><path class="hiss" fill="none" stroke="#9fd0ff" stroke-width="2.2" stroke-linecap="round" d=""/><path class="puffs" fill="none" stroke="#4da3ff" stroke-width="3.4" stroke-linecap="round" d=""/>
       <g class="voice"><path class="buzz" fill="none" stroke="#7b3ff2" stroke-width="3" stroke-linecap="round" d="M284 351 q5 -7 10 0 t10 0 t10 0"/></g>
-      <g class="labels" font-family="system-ui,sans-serif" font-size="11.500" font-weight="650" fill="#1f2c3d" stroke="#fff" stroke-width="3.2" stroke-linejoin="round" paint-order="stroke">
+      <g class="labels" style="transition:opacity .25s" font-family="system-ui,sans-serif" font-size="11.500" font-weight="650" fill="#1f2c3d" stroke="#fff" stroke-width="3.2" stroke-linejoin="round" paint-order="stroke">
         <text x="190" y="128" text-anchor="middle">nose passage</text><text x="206" y="160" text-anchor="middle" font-size="10.500">roof of mouth</text><text x="284" y="150" text-anchor="middle" font-size="10.500">soft roof</text>
-        <text class="lbT" x="200" y="246" text-anchor="middle" font-size="13">tongue</text><text x="84" y="193" text-anchor="end">top teeth ›</text><text class="lbL" x="82" y="240" text-anchor="end">lips ›</text><text class="lbJ" x="78" y="290" text-anchor="end" font-size="10.500">jaw bone ›</text><text x="326" y="300" font-size="10.500">throat</text><text x="222" y="372" font-size="10.500">voice box ›</text>
+        <text class="lbT" x="200" y="246" text-anchor="middle" font-size="13">tongue</text><text x="84" y="193" text-anchor="end">top teeth ›</text><text class="lbL" x="82" y="240" text-anchor="end">lips ›</text><text class="lbJ" x="78" y="290" text-anchor="end" font-size="10.500">jaw bone ›</text><text x="303" y="262" text-anchor="middle" font-size="10.500">throat</text><text x="222" y="372" font-size="10.500">voice box ›</text>
       </g>
+      <g class="say" opacity="0" style="transition:opacity .15s" font-family="system-ui,sans-serif"><rect class="sayB" y="352" height="26" rx="13" fill="#1f2c3d" opacity=".88"/><text class="sayT" y="369.500" font-size="11.800" font-weight="700" fill="#fff" text-anchor="middle"></text></g>
     </svg>`;
     const q = s => el.querySelector(s), cache = {}, set = (s, d) => (cache[s] || (cache[s] = [...el.querySelectorAll(s)])).forEach(e => e.setAttribute('d', d));
+    const cue = LA.Cue(); let near = 0, aim = [184, 200], airA = 0, airKey = '', glowA = 0, glowKey = '', hist = [], shutAt = -1e9, wasShut = false, larY = 0, folds = 0, lastT = 0, said = '';
     function draw(p, info, time) {
       const J = (x, y) => jr(x, y, p.jaw), pro = p.round * 19, gap = p.open * 34 * (1 - p.tuck);
       // lips: pushed out and thick when rounded, rolled in over the teeth when pressed, pulled back when spread
@@ -87,22 +98,53 @@
       set('.velumL', `M${pt(U(253,155))} Q${pt(U(276,165))} ${pt(U(300,175))} Q${pt(U(310,180))} ${pt(U(312,190))}`);
       // tongue
       let T = p.tongue; const nowP = info && info.id && LA.PHONES[info.id];
-      if (nowP && nowP.trill) { const w = Math.sin(time / 26) * 5; T = T.map((a, i) => i === 0 ? [a[0], a[1] + 4 + w] : i === 1 ? [a[0], a[1] + 1.5 + w * .3] : a); }
+      if (p.rr > .3) { const w = LA.flutter(time) * 13 * LA.smooth(.55, .95, p.rr); T = T.map((a, i) => i === 0 ? [a[0] + w * .15, a[1] + w * 1.15] : i === 1 ? [a[0], a[1] + w * .4] : a); }
       const top = LA.tongueTop(T, p.velum), tip = top[0], e1 = J(146, 262), e2 = J(196, 292), ex = Math.max(tip[0] + 2, J(137, 236)[0]), line = top.slice(1).map(pt).join(' L');
       const body = `M${pt(tip)} L${line} C300 296 294 318 284 336 C262 334 236 316 ${pt(e2)} C${n(e2[0]-26)} ${n(e2[1]-6)} ${n(ex+2)} ${n(Math.max(e1[1]-6, tip[1]+34))} ${n(ex)} ${n(tip[1]+13)} Q${n(tip[0]-3)} ${n(tip[1]+5)} ${pt(tip)}Z`;
       set('.tongue', body); set('.tongueC', body); set('.ttop', `M${pt(tip)} L${line}`); set('.pap', `M${pt(tip)} L${line}`);
       // muscle: a fan from the back of the chin up to the surface, and layers that run along the tongue
       const N = top.length, at = f => top[Math.min(N - 1, Math.round(f * (N - 1)))], o = J(152, 284), shift = (d, a, b2) => { let r = ''; for (let f = a; f <= b2 + .001; f += .05) { const k = at(f); r += (r ? ' L' : 'M') + n(k[0] + d * .25 + (o[0] + 40 - k[0]) * d * .002) + ' ' + n(k[1] + d); } return r; };
       let fan = ''; for (let f = .1; f < .99; f += .075) { const k = at(f), m = [(o[0] + k[0]) / 2 + (f - .4) * 34, (o[1] + k[1]) / 2 + 10]; fan += `M${pt(o)} Q${pt(m)} ${n(k[0])} ${n(k[1]+9)} `; }
+      const mu = LA.muscles(p), busy = !!(info && info.id && LA.PHONES[info.id].type !== 'pause'), lit = (c, v, d) => { const e = q(c); v = busy ? Math.max(0, v - .22) * 1.05 : 0; e.setAttribute('opacity', v.toFixed(2)); if (v > .01) set(c, d); };
       set('.fib', fan); set('.fib2', shift(12, .08, .9) + ' ' + shift(17, .12, .86) + ' ' + shift(23, .18, .8)); set('.shine', shift(3.2, .1, .42));
       const ro = T[5]; set('.epi', `M${n(ro[0]+4)} 322 C${n(ro[0]+4)} 306 ${n(ro[0]+8)} 292 ${n(Math.min(312, ro[0]+18))} 282 C${n(Math.min(317, ro[0]+24))} 283 ${n(Math.min(316, ro[0]+22))} 290 ${n(ro[0]+17)} 298 C${n(ro[0]+12)} 310 ${n(ro[0]+11)} 326 284 344Z`);
       q('.lbT').setAttribute('x', n((T[2][0]+T[3][0])/2)); q('.lbT').setAttribute('y', n((T[2][1]+T[3][1])/2 + 58)); q('.lbL').setAttribute('y', n(ly + 26)); { const jb = J(80, 272); q('.lbJ').setAttribute('x', n(jb[0])); q('.lbJ').setAttribute('y', n(jb[1] + 12)); }
-      // where it happens, the air, the voice
-      const s = q('.spot'), on = nowP && nowP.spot; const sp = on === 'lips' ? [ux - 1, uy + gap/2] : on === 'teeth' ? [110, 208] : on;
+      // the muscles at work light up: lip ring, chin, front and back of the tongue, the ones that pull it down, the tip, the soft roof
+      lit('.mLips', mu.lipRing, `M${n(ub+4)} ${n(uy-uh*.62)} Q${n(ub+1)} ${n(uy-uh*.3)} ${n(ub+6)} ${n(uy-uh*.12)} M${n(lb+5)} ${n(ly+lh*.2)} Q${n(lb+2)} ${n(ly+lh*.45)} ${n(lb+5)} ${n(ly+lh*.72)}`);
+      lit('.mChin', mu.chin, `M${n(c1[0]+8)} ${n(c1[1]+6)} Q${n(c1[0]+3)} ${n(c1[1]-6)} ${n(ch0[0]+6)} ${n(ch0[1]-4)}`);
+      let ff = ''; for (const f of [.2, .34, .48, .62]) { const k = at(f); ff += `M${pt([o[0]+10, o[1]-3])} Q${n((o[0]+k[0])/2+(f-.4)*34)} ${n((o[1]+k[1])/2+10)} ${n(k[0])} ${n(k[1]+16)} `; } lit('.mFront', mu.tongueFront, ff);
+      { const k = at(.72), k2 = at(.6); lit('.mBack', mu.tongueBack, `M316 112 Q306 138 ${n(k[0]+6)} ${n(k[1]+12)} Q${n(k2[0]+8)} ${n(k2[1]+14)} ${n(k2[0]-8)} ${n(k2[1]+14)}`); }
+      { let d = ''; for (const f of [.5, .62, .74]) { const k = at(f); d += `M268 ${n(332+larY)} Q${n(k[0]+14)} ${n((k[1]+332)/2)} ${n(k[0]-2)} ${n(k[1]+22)} `; } lit('.mDown', mu.tongueDown * .9, d); }
+      lit('.mTip', mu.tip, shift(9, .02, .3)); lit('.mSoft', mu.softRoof * .75, `M314 104 Q306 130 ${pt(U(292, 166))}`);
+      // where the tongue just was: a dotted line, seen only while it moves
+      { const now = `M${pt(tip)} L${line}`; hist = hist.filter(h => time - h.t < 170 && time >= h.t); const old = hist[0]; hist.push({ t: time, d: now, k: T.map(a => a[1]) }); const mv = old ? Math.max(...T.map((a, i) => Math.abs(a[1] - old.k[i]))) : 0; q('.ghost').setAttribute('opacity', busy ? Math.min(.85, mv / 16).toFixed(2) : 0); if (old) set('.ghost', old.d); }
+      // the voice box rises for high front sounds and sinks for low and round ones; the two folds meet for voice and part for breath
+      const vo = busy && p.voice > .5, step = Math.min(1, Math.abs(time - lastT) / 70); lastT = time; larY += ((busy ? -6 * mu.tongueFront + 5 * mu.tongueDown + 4 * p.round : 0) - larY) * step; folds += ((busy ? (vo ? 0 : 1) : .55) - folds) * step;
+      q('.larynx').setAttribute('transform', `translate(0 ${n(larY)})`); q('.foldF').setAttribute('transform', `translate(${n(-6*folds)} 0)`); q('.foldB').setAttribute('transform', `translate(${n(6*folds)} 0)`);
+      q('.buzz').setAttribute('opacity', vo ? 1 : 0); q('.buzz').setAttribute('transform', `translate(0 ${n(larY + (vo ? Math.sin(time/22)*1.8 : 0))})`);
+      // touch: the stretch of the roof the tongue is really on, or the lips
+      let tc = '', best = [1e9, 0, 0]; for (const k of top) if (k[0] > 119 && k[0] < 296) { const g = k[1] - LA.velumY(k[0], v); if (g < best[0]) best = [g, k[0], k[1]]; if (g < 1.6 && !(v > .4 && k[0] > 268)) tc += (tc ? ' L' : 'M') + pt([k[0], k[1] - .5]); }
+      const lipsMeet = p.press > .8 && gap < 1.5, tongueMeets = best[0] < 1.6 && nowP && nowP.stop && nowP.spot && nowP.spot !== 'lips';
+      set('.touch', busy ? (lipsMeet ? `M${n(ux-7)} ${n((uy+ly)/2)} L${n(ux+5)} ${n((uy+ly)/2)}` : tongueMeets && tc.includes('L') ? tc : '') : '');
+      const s = q('.spot'), on = nowP && nowP.spot, sp = on === 'lips' ? [ux - 1, uy + gap/2] : on === 'teeth' ? [110, 208] : on;
+      { const key = String(on || ''); if (key !== glowKey) { glowKey = key; glowA = 0; } glowA += ((on ? 1 : 0) - glowA) * step; s.setAttribute('opacity', (glowA * (nowP && nowP.trill ? 1 - .8 * LA.flutter(time) : 1)).toFixed(2)); } // on a rolled r it blinks with every beat
+      // stopped on one sound: the view glides closer to the place that matters
+      { const Z = busy && info.still && sp ? 1 : 0; near += (Z - near) * Math.min(1, step * .35); if (sp) aim = [aim[0] + (sp[0] - aim[0]) * step * .5, aim[1] + (sp[1] - aim[1]) * step * .5]; const k = 1 - .3 * near, w = 336 * k, h = 318 * k, x = 16 + (Math.max(16, Math.min(352 - w, aim[0] - w * .5)) - 16) * near, y = 70 + (Math.max(70, Math.min(388 - h, aim[1] - h * .5)) - 70) * near; q('svg').setAttribute('viewBox', `${n(x)} ${n(y)} ${n(w)} ${n(h)}`); q('.say').setAttribute('transform', `translate(${n(x)} ${n(y)}) scale(${k.toFixed(3)}) translate(-16 -70)`); }
       s.setAttribute('cx', sp ? n(sp[0]) : -99); s.setAttribute('cy', sp ? n(sp[1]) : -99);
-      let air = ''; if (nowP && nowP.type !== 'pause') { if (nowP.nasal) air = 'M306 330 C306 250 314 196 304 160 C264 114 160 104 106 140 L86 182'; else if (!nowP.stop || /^[lɾrʎ]$/.test(nowP.id)) air = `M${n(ux-14)} ${n((uy+ly)/2)} L${n(ux-36)} ${n((uy+ly)/2+2)}`; }
-      set('.air', air); q('.air').setAttribute('stroke-dashoffset', n(-time / 22));
-      const vo = nowP && nowP.type !== 'pause' && p.voice > .5; q('.buzz').setAttribute('opacity', vo ? 1 : .18); q('.buzz').setAttribute('transform', vo ? `translate(0 ${n(Math.sin(time/22)*1.6)})` : '');
+      // air: from the voice box, over the tongue, out between the lips. It stops where the way is shut, and pops when that opens
+      const side = nowP && /^[lʎ]$/.test(nowP.id), quick = nowP && /^[ɾr]$/.test(nowP.id), shut = busy && (lipsMeet || (tongueMeets && !side && !quick)), nasal = busy && p.velum > .5 && nowP.nasal;
+      let way = [[297, 352], [303, 300], [306, 246], [304, 212], [294, Math.max(200, LA.velumY(290, v) + 10)]], stopX = lipsMeet ? ux + 5 : shut ? best[1] + 8 : -99;
+      for (let x = 278; x >= 124; x -= 11) { let ty = 1e9; for (let i = 1; i < top.length; i++) if ((top[i-1][0] - x) * (top[i][0] - x) <= 0) ty = Math.min(ty, top[i][1]); if (ty > 1e8) ty = x < tip[0] ? tip[1] + 26 : 230; const r = LA.velumY(x, v); way.push([x, side ? (r + ty) / 2 + 9 : r + Math.max(1.5, Math.min(24, (ty - r) / 2))]); }
+      const mid = [(ux + lx) / 2, (uy + ly) / 2]; way.push([118, Math.max(211, mid[1])], mid, [mid[0] - 40, mid[1] + 1]);
+      if (nasal) way = [[297, 352], [304, 300], [308, 246], [310, 196], [304, 158], [270, 136], [212, 126], [150, 134], [108, 152], [90, 176], [80, 200]]; else if (stopX > -99) way = way.filter((w, i) => i < 5 || w[0] > stopX);
+      const flow = busy && way.length > 2, curve = way.reduce((r, w, i, A) => i ? r + (i < A.length - 1 ? ` Q${pt(w)} ${n((w[0]+A[i+1][0])/2)} ${n((w[1]+A[i+1][1])/2)}` : ` L${pt(w)}`) : `M${pt(w)}`, '');
+      { const key = flow ? (nasal ? 'n' : stopX > -99 ? 's' : 'o') : ''; if (key !== airKey) { airA = airKey ? Math.min(airA, .25) : 0; airKey = key; } airA += ((flow ? 1 : 0) - airA) * step; set('.air', flow ? curve : ''); set('.airB', flow ? curve : ''); q('.air').setAttribute('opacity', airA.toFixed(2)); q('.airB').setAttribute('opacity', (airA * .22).toFixed(2)); q('.tip').setAttribute('opacity', airA.toFixed(2)); } // the stream fades over instead of blinking q('.air').setAttribute('stroke-dashoffset', n(-time / (shut && !nasal ? 60 : 13))); q('.air').setAttribute('stroke-width', nowP && nowP.voice ? 3.4 : 4.6);
+      const E = way[way.length - 1], G = way[way.length - 2]; let ang = Math.atan2(E[1] - G[1], E[0] - G[0]); const c = (d, r2) => `${n(E[0] + Math.cos(ang + d) * r2)} ${n(E[1] + Math.sin(ang + d) * r2)}`; set('.tip', flow && (!shut || nasal) ? `M${c(0, 9)} L${c(2.3, 8)} L${c(-2.3, 8)}Z` : '');
+      // rushing air: short jumpy strokes just after the narrow place
+      const rush = busy && !nasal && !nowP.stop && nowP.type === 'cons' && !nowP.voice || (nowP && /^[zv]$/.test(nowP.id)); let hs = ''; if (rush) { const hx = on === 'teeth' ? ux - 4 : best[1], hy = on === 'teeth' ? 209 : best[2] - 2, dir = on === 'teeth' ? 0 : 1; for (let i = 0; i < 6; i++) { const z = (time / 9 + i * 7) % 30, w = Math.sin(time / 17 + i * 2.1) * 5; hs += `M${n(hx - 4 - z)} ${n(hy + dir * z * .42 + w)} l-4 ${n(Math.cos(time / 13 + i) * 2.4)} `; } } set('.hiss', hs);
+      if (wasShut && !shut && busy) shutAt = time; wasShut = shut && !nasal && !(nowP.nasal); const since = time - shutAt; let pf = ''; if (since >= 0 && since < 190) { const z = 8 + since * .17; for (const a of [-.5, 0, .5]) pf += `M${n(mid[0] - 8 - z * Math.cos(a))} ${n(mid[1] + z * Math.sin(a))} l${n(-7 * Math.cos(a))} ${n(7 * Math.sin(a))} `; } set('.puffs', pf);
+      // the names step aside while she speaks, so nothing covers the place to watch; one short line says what to look at
+      q('.labels').style.opacity = busy ? 0 : 1; const txt = busy ? cue(info.id, time) : ''; q('.say').setAttribute('opacity', txt ? 1 : 0); if (txt && txt !== said) { said = txt; q('.sayT').textContent = txt; const w = Math.min(246, txt.length * 6.3 + 24); q('.sayB').setAttribute('x', 22); q('.sayB').setAttribute('width', n(w)); q('.sayT').setAttribute('x', n(22 + w / 2)); }
     }
     draw(LA.pose('_'), null, 0);
     return { set: draw, labels: on => q('.labels').style.display = on ? '' : 'none' };

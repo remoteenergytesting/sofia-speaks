@@ -32,7 +32,7 @@
     s:    [[127,207],[141,182],[177,184],[220,189],[258,210],[283,267]],
     S:    [[136,202],[152,175],[182,167],[218,175],[254,202],[280,266]],
     tS:   [[137,190],[151,168],[180,163],[217,174],[254,202],[280,266]],
-    ny:   [[131,214],[156,172],[186,149],[216,158],[250,192],[276,265]],
+    ny:   [[131,212],[156,168],[186,146],[214,150],[250,192],[276,265]],
     y:    [[132,215],[154,183],[186,156],[216,158],[250,192],[274,264]],
     j:    [[132,215],[153,185],[184,159],[216,160],[250,193],[274,264]],
     k:    [[142,222],[163,206],[204,182],[244,157],[272,176],[287,262]],
@@ -48,7 +48,7 @@
   add('a', { type:'vowel', jaw:.8, open:.85, ton:'a', dur:115, like:'"ah" in father', tip:'Drop your jaw wide open. Tongue lies low and flat. Lips relaxed.' });
   add('e', { type:'vowel', jaw:.36, open:.43, spread:.8, ton:'e', dur:105, like:'"e" in they, but short and steady', tip:'Half-open mouth, slight smile. Hold it still: do not slide into "ee" at the end.' });
   add('ɛ', { type:'vowel', jaw:.56, open:.64, spread:.3, ton:'E', dur:110, like:'"e" in bet', tip:'Open a bit more than for the closed "e". Tongue forward and mid-low.' });
-  add('i', { type:'vowel', jaw:.12, open:.25, spread:1, ton:'i', dur:100, like:'"ee" in see', tip:'Smile. Tongue high and forward, close to the roof but not touching.' });
+  add('i', { type:'vowel', jaw:.13, open:.26, spread:.83, ton:'i', dur:100, like:'"ee" in see', tip:'Smile. Tongue high and forward, close to the roof but not touching.' });
   add('o', { type:'vowel', jaw:.42, open:.5, round:.75, ton:'o', dur:105, like:'"o" in so, but short and steady', tip:'Round your lips and hold them. Do not slide into "oo" at the end.' });
   add('ɔ', { type:'vowel', jaw:.58, open:.66, round:.55, ton:'O', dur:110, like:'"aw" in law', tip:'Rounded lips, but open wider than for the closed "o".' });
   add('u', { type:'vowel', jaw:.18, open:.26, round:1, ton:'u', dur:100, like:'"oo" in food', tip:'Push your lips into a small tight circle. Tongue pulled back and high.' });
@@ -80,16 +80,16 @@
   add('dʒ', { ton:'tS', to:'S', dur:110, round:.55, open:.3, spot:[152,166], like:'"j" in jeans', tip:'Like "ch" but with your voice on.' });
   add('ʃ', { voice:0, ton:'S', dur:110, round:.6, open:.3, spot:[154,166], like:'"sh" in she', tip:'Tongue near the roof just behind the ridge. Lips push out a little.' });
   // tongue middle
-  add('ɲ', { stop:1, nasal:1, velum:1, ton:'ny', dur:100, spread:.4, spot:[186,149], like:'"ny" in canyon, as one sound', tip:'Press the middle of the tongue flat on the roof. Tip stays down behind the bottom teeth.' });
+  add('ɲ', { stop:1, nasal:1, velum:1, ton:'ny', dur:100, spread:.6, open:.27, jaw:.18, spot:[186,149], like:'"ny" in canyon, as one sound', tip:'Press the middle of the tongue flat on the roof. Tip stays down behind the bottom teeth.' });
   add('ʎ', { stop:1, ton:'ny', dur:100, spread:.4, spot:[186,149], like:'"lli" in million, as one sound', tip:'Middle of the tongue on the roof, air slips round the sides. Tip stays down.' });
   add('ʝ', { ton:'y', dur:75, spread:.45, spot:[186,150], like:'a strong "y" in yes', tip:'Middle of the tongue rises close to the roof, closer than an English "y", giving a light buzz.' });
   // tongue back
-  add('k', { stop:1, voice:0, ton:'k', spot:[246,158], like:'"k" in sky (no puff of air)', tip:'Back of the tongue touches the soft roof, then lets go. No puff of air.' });
-  add('g', { stop:1, ton:'k', spot:[246,158], like:'"g" in go', tip:'Back of the tongue touches the soft roof. Voice on.' });
+  add('k', { stop:1, voice:0, ton:'k', open:.36, jaw:.24, spot:[246,158], like:'"k" in sky (no puff of air)', tip:'Back of the tongue touches the soft roof, then lets go. No puff of air.' });
+  add('g', { stop:1, ton:'k', open:.36, jaw:.24, spot:[246,158], like:'"g" in go', tip:'Back of the tongue touches the soft roof. Voice on.' });
   add('kʲ', { stop:1, voice:0, ton:'kFr', spot:[226,151], like:'"k" in key', tip:'Like "k", but the tongue touches a little further forward.' });
   add('gʲ', { stop:1, ton:'kFr', spot:[226,151], like:'"g" in geese', tip:'Like "g", but the tongue touches a little further forward.' });
   add('ɣ', { ton:'gSoft', dur:55, spot:[246,160], like:'a soft "g" that never fully closes', tip:'Back of the tongue comes near the soft roof without touching. Keep it light and flowing.' });
-  add('x', { voice:0, ton:'x', dur:100, spot:[246,160], like:'"h" in hot, but rougher', tip:'Back of the tongue close to the soft roof. Blow so you hear friction, like fogging a mirror.' });
+  add('x', { voice:0, ton:'x', dur:100, open:.42, jaw:.28, spot:[246,160], like:'"h" in hot, but rougher', tip:'Back of the tongue close to the soft roof. Blow so you hear friction, like fogging a mirror.' });
   add('ŋ', { stop:1, nasal:1, velum:1, ton:'k', spot:[246,158], like:'"ng" in sing', tip:'Back of the tongue on the soft roof, sound through the nose.' });
   LA.VOWELS = 'aeɛioɔu';
 })(typeof window !== 'undefined' ? window : globalThis);

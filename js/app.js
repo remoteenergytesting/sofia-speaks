@@ -8,7 +8,7 @@
   if (!LA.languages[st.lang]) st.lang = 'es';
   let face = LA.Face($('person')), inside = LA.Mouth($('inside'));
   // the realistic Sofia takes over once her pictures are in; the drawn one stays if this device cannot show her
-  if (Q.get('look') !== 'drawn') { try { const box = document.createElement('div'); box.style.height = '100%'; const ph = LA.PhotoFace(box); if (ph) ph.ready.then(() => { const old = [...$('person').childNodes]; $('person').replaceChildren(box); try { ph.render(); } catch (e) { $('person').replaceChildren(...old); throw e; } $('stage').classList.add('photo'); face = ph; if (cur) show(cur, cur.t ?? -400); }).catch(() => {}); } catch (e) { console.warn('drawn face used:', e.message); } }
+  if (Q.get('look') !== 'drawn') { try { const box = document.createElement('div'); box.style.height = '100%'; const ph = LA.PhotoFace(box); if (ph) ph.ready.then(() => { const old = [...$('person').childNodes]; $('person').replaceChildren(box); try { ph.render(); } catch (e) { $('person').replaceChildren(...old); throw e; } $('stage').classList.add('photo'); $('views').classList.add('photo'); face = ph; ph.close(st.view === 'lips' || st.view === 'both', true); if (cur) show(cur, cur.t ?? -400); }).catch(() => {}); } catch (e) { console.warn('drawn face used:', e.message); } }
   const L = () => LA.languages[st.lang];
   const items = () => st.tab === 'own' ? st.own : L().lessons[st.lesson].items;
   const idx = () => st.tab === 'own' ? st.ownI : st.i;
@@ -17,11 +17,16 @@
   /* ---------- playing: one clock drives both views ---------- */
   let cur = null, clock = null, run = 0; // cur = {an, tl, K, text, lang}
   function load(text, lang) { const an = LA.analyse(text, lang), tl = LA.timeline(an); return { an, tl, K: LA.keyframes(tl), text, lang }; }
+  // no sudden jumps: when the clock changes, a word starts early or a sound is tapped, the mouth travels there
+  let glide = null, shown = null, from = null; const far = (a, b) => ['jaw', 'open', 'round', 'spread', 'tuck', 'press', 'tl', 'rr', 'th'].some(k => Math.abs(a[k] - b[k]) > .06) || a.tongue.some((q, i) => Math.abs(q[1] - b.tongue[i][1]) > 3);
+  const travel = (pose, key, ms) => { const n = performance.now(); if (key !== from) { glide = shown && far(shown, pose) ? { a: shown, t0: n, ms } : null; from = key; } if (glide) { const u = (n - glide.t0) / glide.ms; if (u >= 1) glide = null; else pose = LA.mix(glide.a, pose, LA.smooth(0, 1, u)); } return shown = pose; };
+  const cue = LA.Cue();
   function show(c, t, shut) {
     c = c || cur; if (!c) return; c.t = t;
-    const s = LA.segAt(c.tl, t), seg = c.tl.segs[s], raw = LA.poseAt((clock && clock.K) || c.K, t), pose = shut ? LA.mix(raw, LA.pose('_'), shut) : raw;
-    face.set(pose);
-    if (c.lang !== 'en') { inside.set(pose, seg && !(c === clock?.c && clock.shut > .15) ? { id: seg.p } : null, performance.now()); if (c === cur) mark(s, t); }
+    const s = LA.segAt(c.tl, t), seg = c.tl.segs[s], raw = LA.poseAt((clock && clock.K) || c.K, t), pose = travel(shut ? LA.mix(raw, LA.pose('_'), shut) : raw, clock || 'still' + c.held, clock ? 130 : 240);
+    face.set(pose, c.lang !== 'en' && clock && clock.c === c ? LA.prosody(c.tl, t) : null);
+    if (c.lang !== 'en') { inside.set(pose, seg && !(c === clock?.c && clock.shut > .15) ? { id: seg.p, still: !clock } : null, performance.now()); if (c === cur) mark(s, t); }
+    const say = c.lang !== 'en' && seg && st.view !== 'inside' && st.view !== 'both' ? cue(seg.p, performance.now(), !clock) : ''; $('cue').classList.toggle('on', !!say); if (say) $('cue').textContent = say;
   }
   let lastMark = -2;
   function mark(s, t) {
@@ -60,9 +65,9 @@
     const startClock = () => { T0.at = performance.now(); clock = { c, pos: n => (n - T0.at) / scale, end: finish }; };
     if (short) { const p0 = performance.now(); clock = { c, pos: n => Math.min(0, n - p0 - 330) }; await new Promise(z => setTimeout(z, 380)); if (me !== run) return false; } // first shape before the voice
     const r = await LA.voice.say(text, lang, { rate, pitch, start: (ok, why) => { if (me === run) { startClock(); if (!ok && !why && lang !== 'en') noVoice(); } }, word: ch => {
-      if (me !== run || !clock) return; const w = c.an.words.find(w => ch >= w.start && ch < w.end); if (w && w.t0 !== undefined && w.t0 > 0) T0.at = performance.now() - w.t0 * scale; } });
+      if (me !== run || !clock) return; const w = c.an.words.find(w => ch >= w.start && ch < w.end); if (w && w.t0 !== undefined && w.t0 > 0) { const at = performance.now() - w.t0 * scale; if (Math.abs(at - T0.at) > 25) from = null; T0.at = at; } } });
     if (me !== run) return false;
-    if (r.spoken && r.ms > 150 && c.tl.total > 250) { const got = (r.ms - 270) / c.tl.total; /* the voice ends with about a quarter second of silence */ if (got > .3 && got < 6) store.set(k, +(scale * .5 + got * .5).toFixed(3)); clock = null; show(c, c.tl.total + 200); }
+    if (r.spoken && r.ms > 150 && c.tl.total > 250) { const got = (r.ms - 270) / c.tl.total; /* the voice ends with about a quarter second of silence */ if (got > .3 && got < 6) store.set(k, +(scale * .5 + got * .5).toFixed(3)); clock = null; show(c, c.tl.total + 420); }
     else if (clock) await Promise.race([visual, new Promise(z => setTimeout(z, total + 400))]);
     return me === run;
   }
@@ -70,7 +75,7 @@
   const strong = (w, si) => w.syls.length < 2 || w.syls[si].stress ? { rate: .1, pitch: 1.2, volume: 1 } : { rate: .1, pitch: .95, volume: .7 };
   async function inPieces(c, me) {
     let at = -330; const K = LA.pieceKeys(c.tl); const nap = ms => new Promise(z => setTimeout(z, ms));
-    const go = (to, ms) => { const a = at, t0 = performance.now(); at = to; clock = { c, K, pos: n => { const u = Math.max(0, Math.min(1, (n - t0) / ms)); return a + (to - a) * u; } }; };
+    const go = (to, ms) => { const a = at, t0 = performance.now(); at = to; clock = { c, K, pos: n => { const u = Math.max(0, Math.min(1, (n - t0) / ms)); return a + (to - a) * (u * .4 + LA.smooth(0, 1, u) * .6); } }; };
     // between two pieces the lips come back together, then make the next shape
     const via = (to, ms) => { const a = at, t0 = performance.now(), s = LA.smooth; at = to; const k = clock = { c, K, pos: n => { const u = Math.max(0, Math.min(1, (n - t0) / ms)); k.shut = u < .5 ? s(0, .38, u) : 1 - s(.62, 1, u); return u < .5 ? a : to; } }; };
     for (let wi = 0; wi < c.an.words.length; wi++) for (let si = 0; si < c.an.words[wi].syls.length; si++) {
@@ -95,8 +100,9 @@
   let beatOn = null; const mood = (m, ms) => face.mood && face.mood(m, ms);
   function frame(n) {
     requestAnimationFrame(frame);
-    if (clock) { const c = clock, t = c.pos(n); if (t > c.c.tl.total + 200) { clock = null; show(c.c, c.c.tl.total + 200); c.end && c.end(); } else { c.tick && c.tick(t); show(c.c, t, c.shut); } }
-    else if (cur && cur.held !== undefined && st.view === 'inside') { const s = cur.tl.segs[cur.held]; inside.set(LA.poseAt(cur.K, cur.t), { id: s.p }, n); }
+    if (clock) { const c = clock, t = c.pos(n); if (t > c.c.tl.total + 200) { clock = null; show(c.c, c.c.tl.total + 420); c.end && c.end(); } else { c.tick && c.tick(t); show(c.c, t, c.shut); } }
+    else if (glide && cur) show(cur, cur.t);
+    else if (cur && cur.held !== undefined && (st.view === 'inside' || st.view === 'both')) { const s = cur.tl.segs[cur.held]; inside.set(LA.poseAt(cur.K, cur.t), { id: s.p, still: true }, n); }
     if (clock && face.beat) { const c = clock.c, s = c.tl.segs[LA.segAt(c.tl, clock.pos(n))], v = s && s.p !== '_' && LA.PHONES[s.p].type === 'vowel' && c.an.words[s.w].syls[s.s].stress ? s : null; if (v && v !== beatOn) face.beat(n); beatOn = v; } // brows, nod or eyes go with the strong syllable
     face.idle(n, !!clock);
   }
@@ -198,7 +204,7 @@
   function useOwn() { const t = $('ownText').value; store.set('own.' + st.lang, t); st.own = splitOwn(t, st.ownMode); st.ownI = 0; halt(); draw(); if (st.own.length) teach(); }
 
   /* ---------- buttons ---------- */
-  function view(v) { st.view = v; $('person').hidden = v !== 'person'; $('inside').hidden = v !== 'inside'; $('views').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
+  function view(v) { st.view = v; $('person').hidden = v === 'inside'; if (face.close) face.close(v === 'lips' || v === 'both'); $('inside').hidden = v !== 'inside' && v !== 'both'; $('stage').classList.toggle('both', v === 'both'); $('cue').classList.remove('on'); $('views').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
   function speed(s) { st.speed = s; $('speeds').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.s === s)); }
   function ownMode(m) { st.ownMode = m; store.set('ownMode', m); $('ownMode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); }
   function ownLoad() { $('ownText').value = store.get('own.' + st.lang, L().sample); st.own = []; st.ownI = 0; }

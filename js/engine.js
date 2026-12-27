@@ -90,6 +90,7 @@
   LA.mix = function (a, b, f) {
     const o = {}; KEYS.forEach(k => o[k] = a[k] + (b[k] - a[k]) * f);
     o.tongue = a.tongue.map((q, i) => [q[0] + (b.tongue[i][0]-q[0])*f, q[1] + (b.tongue[i][1]-q[1])*f]);
+    if (LA.keyWeights && (a.w || b.w)) { const u = a.w || LA.keyWeights(a), v = b.w || LA.keyWeights(b); o.w = {}; for (const k in u) o.w[k] = u[k] + (v[k] - u[k]) * f; }
     return o;
   };
   // teaching one syllable: get its first sound ready, then travel to its last sound and stay there
@@ -101,6 +102,7 @@
     const a = g[0], b = g[g.length-1], m = q => q.t0 + (q.t1 - q.t0) * .45;
     return { from: m(a), to: g.length > 1 ? m(b) : a.t1 - (a.t1 - a.t0) * .3 };
   };
+  const FREE = /^([kgxɣŋɲʎʝ]|kʲ|gʲ)$/; // made far back, so the lips are free to take the shape of the next vowel
   LA.keyframes = function (tl) {
     const K = [], S = tl.segs;
     const near = (i, d) => { for (let j = i + d; j >= 0 && j < S.length; j += d) { if (S[j].p === '_') return null; const t = LA.PHONES[S[j].p].ton; if (t) return LA.TONGUES[t]; } return null; };
@@ -115,6 +117,9 @@
       // but a raised tongue has to be seen first, so on those the lips wait
       const wait = Math.max(P.tl, P.rr, P.th);
       if (P.type === 'cons' && !P.tuck && nx && nx.type !== 'cons') { A.round = Math.max(A.round, nx.round * (wait ? 0 : .6)); A.spread *= 1 - nx.round; if (!P.press && !P.round && !wait) A.jaw += (nx.jaw - A.jaw) * .25; }
+      if (FREE.test(s.p) && nx && nx.type !== 'cons') { A.open += (nx.open - A.open) * .4; A.spread += (nx.spread - A.spread) * .6; A.jaw += (nx.jaw - A.jaw) * .2; }
+      // clear speech: strong vowels open, spread and round more than weak ones
+      if (P.type === 'vowel') { const k = s.x && s.x.stress ? 1.1 : .94; A.open = Math.min(1, A.open * k); A.jaw = Math.min(1, A.jaw * (k > 1 ? 1.2 : .95)); A.spread = Math.min(1, A.spread * k); A.round = Math.min(1, A.round * k); }
       let B = A;
       if (P.to && !(s.x && s.x.gem1)) B = Object.assign({}, A, { tl: 0, tongue: LA.TONGUES[P.to].map(q => q.slice()) });
       if (!i) K.push({ t: s.t0 - 120, pose: A }); // the first shape is ready, and seen, before the voice starts
@@ -128,10 +133,34 @@
     K.push({ t: tl.total + 330, pose: LA.pose('_') });
     return K;
   };
+  /* MOTION. Real mouths never move in straight pieces: every part has its own weight and speeds up and slows down gently.
+     The whole word is worked out once, every 4 ms, and each part is smoothed with its own width (ms): heavy jaw slow, tongue tip and lips quick.
+     Lips that close aim "through" each other (Löfqvist & Gracco 1997), so they meet at speed, press, and stay shut for the whole sound. */
+  const DT = 4, WIDTH = { jaw: 24, open: 15, round: 24, spread: 20, tuck: 14, press: 12, velum: 20, voice: 6, tl: 15, rr: 15, th: 14 }, TW = [11, 14, 18, 20, 20, 20];
+  const blur = (x, w) => { const r = Math.ceil(w * 3 / DT), k = [], n = x.length, y = new Float64Array(n); let s = 0; for (let i = -r; i <= r; i++) { const v = Math.exp(-.5 * (i * DT / w) ** 2); k.push(v); s += v; } for (let i = 0; i < n; i++) { let v = 0; for (let j = -r; j <= r; j++) v += k[j + r] * x[Math.max(0, Math.min(n - 1, i + j))]; y[i] = v / s; } return y; };
+  const soft = v => v < .04 ? (v < -.04 ? 0 : (v + .04) ** 2 / .16) : v > .96 ? (v > 1.04 ? 1 : 1 - (1.04 - v) ** 2 / .16) : v; // rounded corners at 0 and 1
+  const bake = K => {
+    const t0 = K[0].t - 60, n = Math.ceil((K[K.length - 1].t + 60 - t0) / DT) + 1, raw = [], C = {}; for (let i = 0; i < n; i++) raw.push(at(K, t0 + i * DT));
+    for (const c of KEYS) C[c] = raw.map(p => p[c]);
+    for (let i = 0; i < n; i++) { const z = Math.max(0, C.press[i] - .82) / .18; if (z > 0) { C.press[i] += .35 * z; C.open[i] -= .22 * z; } const q = Math.max(0, C.tuck[i] - .85) / .15; if (q > 0) C.tuck[i] += .2 * q; }
+    // rounding is prepared up to 150 ms ahead, wherever lips and tongue tip are free (Lo 2023, Noiray 2011)
+    const R = C.round.slice(); for (let i = 0; i < n; i++) { const p = raw[i], free = 1 - Math.min(1, Math.max(p.press, p.tuck, p.tl, p.rr, p.th, p.spread * 1.6)); if (free > 0) { let m = R[i]; for (let j = 1; j <= 37 && i + j < n; j++) m = Math.max(m, R[i + j] * (1 - j / 38)); C.round[i] = R[i] + (m - R[i]) * free * .75; } }
+    // the soft roof opens early for m and n
+    const V = C.velum.slice(), S0 = Math.round((0 - t0) / DT); for (let i = S0; i < n; i++) if (raw[i].voice > .5) for (let j = 1; j <= 11 && i + j < n; j++) C.velum[i] = Math.max(C.velum[i], V[i + j]);
+    for (const c of KEYS) { C[c] = blur(C[c], WIDTH[c]); for (let i = 0; i < n; i++) C[c][i] = soft(C[c][i]); }
+    const T = TW.map((w, k) => [0, 1].map(d => blur(raw.map(p => p.tongue[k][d]), w)));
+    const B = { t0, n, C, T }; if (LA.keyWeights) { B.w = {}; for (let i = 0; i < n; i++) { const p = {}; for (const c of KEYS) p[c] = C[c][i]; const w = LA.keyWeights(p); for (const k in w) (B.w[k] = B.w[k] || new Float64Array(n))[i] = w[k]; } for (const k in B.w) B.w[k] = blur(B.w[k], 12); }
+    return B;
+  };
   LA.poseAt = function (K, t) {
+    const B = K.B || Object.defineProperty(K, 'B', { value: bake(K) }).B, x = Math.max(1, Math.min(B.n - 3, (t - B.t0) / DT)), i = Math.floor(x), f = x - i;
+    const g = a => { const p = a[i - 1], q = a[i], r = a[i + 1], s = a[i + 2]; return q + .5 * f * (r - p + f * (2 * p - 5 * q + 4 * r - s + f * (3 * (q - r) + s - p))); }, o = {};
+    for (const c of KEYS) o[c] = Math.max(0, Math.min(1, g(B.C[c]))); o.tongue = B.T.map(a => [g(a[0]), g(a[1])]); if (B.w) { o.w = {}; for (const k in B.w) o.w[k] = Math.max(0, g(B.w[k])); } return o;
+  };
+  const at = function (K, t) {
     if (t <= K[0].t) return K[0].pose;
     for (let i = 1; i < K.length; i++) if (t <= K[i].t) {
-      const a = K[i-1], b = K[i]; let f = (t - a.t) / Math.max(1, b.t - a.t); f = f*f*(3-2*f);
+      const a = K[i-1], b = K[i]; let f = (t - a.t) / Math.max(1, b.t - a.t); f = f*f*f*(10-15*f+6*f*f); // the smoothest way from one place to the next (minimum jerk, Flash & Hogan 1985)
       return a.pose === b.pose ? a.pose : LA.mix(a.pose, b.pose, f);
     }
     return K[K.length-1].pose;
