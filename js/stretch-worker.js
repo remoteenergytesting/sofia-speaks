@@ -3,6 +3,6 @@
 self.window = self; self.LA = {};
 importScripts('sounds.js', 'engine.js', '../languages/es.js', '../voices/es/vowels.js', 'stretch.js');
 onmessage = e => { const d = e.data;
-  try { const r = d.line ? LA.stretch.line(...d.line) : LA.stretch.make(...d.make), w = LA.stretch.wav(r.y, d.sr), b = w.buffer || w;
+  try { const r = d.line ? LA.stretch.line(...d.line) : LA.stretch.make(...d.make), w = LA.stretch.wav(d.live ? LA.stretch.live(r.y, d.sr, d.live) : r.y, d.sr), b = w.buffer || w;
     postMessage({ id: d.id, wav: w, marks: r.marks }, b instanceof ArrayBuffer ? [b] : []); }
   catch (x) { postMessage({ id: d.id, bad: String(x) }); } };

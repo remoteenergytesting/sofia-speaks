@@ -31,15 +31,15 @@
     if (c.lang !== 'en') { inside.set(pose, seg && !(c === clock?.c && clock.shut > .15) ? { id: seg.p, still: !clock } : null, performance.now()); if (c === cur) mark(s, t); }
     const say = c.lang !== 'en' && seg && st.view !== 'inside' && st.view !== 'both' ? cue(seg.p, performance.now(), !clock) : ''; $('cue').classList.toggle('on', !!say); if (say) $('cue').textContent = say;
   }
-  let lastMark = -2;
+  let lastMark = -2, sliding = false;
   function mark(s, t) {
-    $('scrub').value = Math.round(1000 * Math.max(0, Math.min(1, t / cur.tl.total)));
+    if (!sliding) $('scrub').value = Math.round(1000 * Math.max(0, Math.min(1, t / cur.tl.total)));
     if (s === lastMark) return; lastMark = s;
     const seg = cur.tl.segs[s];
     $('sounds').querySelectorAll('button').forEach(b => { const on = +b.dataset.i === s; b.classList.toggle('on', on); if (on && $('sounds').scrollHeight > $('sounds').clientHeight + 4) b.scrollIntoView({ block: 'nearest' }); });
     document.querySelectorAll('[data-w]').forEach(e => e.classList.toggle('on', !!seg && seg.p !== '_' && e.dataset.t === cur.text && +e.dataset.w === seg.w && (e.dataset.s === undefined || +e.dataset.s === seg.s)));
     const P = seg && LA.PHONES[seg.p];
-    $('soundInfo').innerHTML = P && P.like ? `<b>${esc(letters(seg))}</b> sounds like ${esc(P.like)}. ${esc(P.tip)}` : 'Tap a sound, or drag the slider, to see how the mouth makes it.';
+    $('soundInfo').innerHTML = P && P.like ? `<b>${esc(letters(seg))}</b> sounds like ${esc(P.like)}. ${esc(P.tip)}` : 'Drag your finger along the letters: she speaks as you go. Tap one to see and hear it.';
   }
   const SH = { 'tʃ':'ch','dʒ':'j','ʃ':'sh','ɲ':'ny','ʎ':'ly','ʝ':'y','x':'h','β':'b','ð':'d','ɣ':'g','ɾ':'r','r':'rr','ŋ':'n','n̪':'n','ɱ':'m','kʲ':'k','gʲ':'g','j':'y','ɛ':'eh','ɔ':'aw','a':'ah','e':'eh','i':'ee','o':'oh','u':'oo' };
   const letters = seg => SH[seg.p] || seg.p;
@@ -50,11 +50,11 @@
     const by = []; cur.tl.segs.forEach((s, i) => { if (s.p === '_' || (s.x && s.x.gem)) return; if (s.w !== w) { by.push(''); w = s.w; } by[by.length - 1] += `<button data-i="${i}" title="${esc(LA.PHONES[s.p].like || '')}">${esc(letters(s))}${s.x && s.x.gem1 ? '·' : ''}</button>`; });
     $('sounds').innerHTML = by.map(b => `<span>${b}</span>`).join(''); const n = cur.tl.segs.length; $('sounds').className = n > 52 ? 'xs' : n > 30 ? 's' : n > 14 ? 'm' : '';
     if (!st.edit) { $('ownText').value = text; how(cur.an, text); }
-    LA.voice.ready(text, st.lang); show(cur, -400); return cur;
+    LA.voice.ready(text, st.lang); if (open === 'moves') dragReady(); show(cur, -400); return cur;
   }
   // the line above the box: how to say it (and what it means, if the lessons know)
   function how(an, text) { const it = !st.edit && item(); $('how').firstChild.textContent = an.words.map(w => w.respell).join('  ').replace(/-/g, '\u2011'); $('how').lastChild.textContent = it && it.w === text && it.en ? it.en : ''; $('how').classList.toggle('long', $('how').textContent.length > 44); fit(); }
-  const quiet = () => { run++; clock = null; LA.voice.stop(); };
+  const quiet = () => { run++; clock = null; LA.voice.stop(); LA.scrub.stop(); };
   let loop = 0; const loopShow = () => { if (st.tab === 'own') $('hear').textContent = loop ? 'Stop' : 'Repeat'; $('hear').classList.toggle('going', !!loop); };
   function halt() { const was = clock; loop = 0; loopShow(); quiet(); if (was && was.c === cur) { cur.held = undefined; show(cur, -400); } }
   // my words: she says the line again and again, with hardly a breath between (under half a second), until Next, Back or Stop
@@ -98,12 +98,19 @@
   function frame(n) {
     requestAnimationFrame(frame);
     if (clock) { const c = clock, t = c.pos(n); if (t > c.c.tl.total + 200) { clock = null; show(c.c, c.c.tl.total + 420); c.end && c.end(); } else { c.tick && c.tick(t); show(c.c, t, c.shut); } }
+    else if (LA.scrub.on && cur) show(cur, tlAt(LA.scrub.at()));
     else if (glide && cur) show(cur, cur.t);
     else if (cur && cur.held !== undefined && (st.view === 'inside' || st.view === 'both')) { const s = cur.tl.segs[cur.held]; inside.set(LA.poseAt(cur.K, cur.t), { id: s.p, still: true }, n); }
     if (clock && face.beat) { const c = clock.c, s = c.tl.segs[LA.segAt(c.tl, clock.pos(n))], v = s && s.p !== '_' && LA.PHONES[s.p].type === 'vowel' && c.an.words[s.w].syls[s.s].stress ? s : null; if (v && v !== beatOn) face.beat(n); beatOn = v; } // brows, nod or eyes go with the strong syllable
     face.idle(n, !!clock); if (inside.tick) inside.tick(n);
   }
   function hold(i) { halt(); const s = cur.tl.segs[i]; if (!s) return; cur.held = i; show(cur, s.mid); }
+  // dragging along the letters or the slider: her voice and her mouth go with the finger. The times in her recording and in the mouth's plan are matched sound by sound
+  let dragOf = null, dragMarks = null; function dragReady() { if (!cur || dragOf === cur) return; const c = dragOf = cur, p = LA.voice.source(c.text, c.lang, c.an, c.tl); dragMarks = null; LA.scrub.load(p && p.then(r => { if (dragOf === c && r.marks.length === c.tl.segs.length + 1) dragMarks = r.marks; else throw 0; return r; })); }
+  const tie = (v, A, B) => { let i = 0; while (i < A.length - 2 && v > A[i + 1]) i++; const u = Math.max(0, Math.min(1, (v - A[i]) / Math.max(1e-6, A[i + 1] - A[i]))); return B[i] + (B[i + 1] - B[i]) * u; };
+  const tlMarks = () => { const S = cur.tl.segs; return cur.cuts || (cur.cuts = [...S.map(s => s.t0), S[S.length - 1].t1]); }, recAt = t => dragMarks ? tie(t, tlMarks(), dragMarks) : t, tlAt = ms => dragMarks ? tie(ms, dragMarks, tlMarks()) : ms;
+  function dragTo(t, first) { if (!LA.scrub.on) { halt(); LA.listen.cancel(); dragReady(); cur.held = undefined; LA.scrub.start(recAt(first ?? t)); } LA.scrub.move(recAt(t)); }
+  LA.scrub.end = () => { if (!cur || clock) return; const i = LA.segAt(cur.tl, Math.max(0, Math.min(cur.tl.total - 1, cur.t))); if (i >= 0) cur.held = i; };
   function noVoice() { bubble(`This device has no ${L().name} voice, so I can only show the movement. You can add one in the device's voice settings.`); }
 
   /* ---------- the lesson ---------- */
@@ -212,13 +219,14 @@
   // everything needed while practicing fits on one screen: the picture takes the room that is left
   let fitN = 0; function fit() { if (!fitN) fitN = requestAnimationFrame(() => { fitN = 0; const b = $('ownText'), v = window.visualViewport, H = v ? v.height * v.scale : innerHeight, foot = document.querySelector('footer'), room = Math.floor(H - document.querySelector('header').offsetHeight - foot.offsetHeight); document.body.classList.toggle('tight', st.edit && room < 430 && innerWidth < 900);
     document.documentElement.style.setProperty('--mainH', room + 'px'); document.documentElement.style.setProperty('--foot', foot.offsetHeight + 'px'); // the sounds panel lies over the lines under the buttons and the lower keys, so the picture keeps its size
-    const have = room, F = $('first'); $('pop').style.minHeight = open === 'moves' ? Math.max(120, H - $('how').getBoundingClientRect().top + 1) + 'px' : ''; F.style.setProperty('--room', have + 'px');
+    const have = room, F = $('first'); $('pop').style.minHeight = open === 'moves' ? Math.max(100, H - $('how').getBoundingClientRect().top - foot.offsetHeight + 1) + 'px' : ''; F.style.setProperty('--room', have + 'px');
     for (const k of ['', 'c1', 'c2', 'c3']) { F.className = k; b.style.height = 'auto'; b.style.height = Math.min(b.scrollHeight + 3, st.edit ? Math.max(76, room * .4) : 120) + 'px'; if (F.offsetHeight <= have + 1) break; } /* a long line gets smaller letters until all of it fits */ const g = $('stage'); g.classList.toggle('side', g.clientWidth > g.clientHeight * 1.15); }); }
   if (window.ResizeObserver) new ResizeObserver(fit).observe(document.querySelector('footer'), { box: 'border-box' }); [100, 400, 1000, 2500].forEach(t => setTimeout(fit, t)); // border-box: the strip for the iPhone's home bar is padding, which the plain way does not see; // the bottom bar grows a moment after the start on an iPhone
   addEventListener('resize', fit); if (window.visualViewport) visualViewport.addEventListener('resize', fit);
 
   /* everything that is not the picture opens on top, and nothing needs scrolling: the meaning, the sounds, the score */
   let open = null; function pop(p) { open = p || null; $('pop').hidden = !open; for (const k of ['card', 'moves', 'result']) $(k).hidden = k !== open; $('pop').className = open || ''; $('pop').scrollTop = 0; $('pops').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.p === open); b.setAttribute('aria-expanded', b.dataset.p === open); });
+    if (open === 'moves') dragReady();
     if (open) { const P = $('pop'); for (const k of ['', 'p1', 'p2']) { P.className = open + ' ' + k; if (P.scrollHeight <= P.clientHeight + 1) break; } } fit(); }
   $('pops').onclick = e => { const p = e.target.dataset.p; if (!p) return; const was = open; pop(was === p ? null : p); if (open === 'moves' && st.view === 'person') view('inside'); };
   $('popX').onclick = () => pop(); addEventListener('keydown', e => { if (e.key === 'Escape' && open) pop(); }); $('stage').addEventListener('click', () => open && open !== 'moves' && pop());
@@ -237,8 +245,14 @@ function ownLoad() { st.all = store.get('own.' + st.lang, L().sample); st.own = 
   $('ownMode').onclick = e => { if (e.target.dataset.m) { ownMode(e.target.dataset.m); typing(); } }; $('ownGo').onclick = useOwn; $('change').onclick = () => { openBox(); $('ownText').focus(); };
   $('ownText').onfocus = openBox; $('ownText').oninput = typing; $('ownText').onkeyup = $('ownText').onclick = () => st.edit && typing(); $('ownText').onkeydown = e => { if (e.key === 'Escape' && items().length) { e.target.blur(); draw(); } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) useOwn(); };
   document.addEventListener('visibilitychange', () => document.hidden && halt()); addEventListener('pagehide', halt);
-  $('sounds').onclick = e => { const b = e.target.closest('button'); if (b) { if (st.view === 'person') view('inside'); hold(+b.dataset.i); } };
-  $('scrub').oninput = e => { halt(); const t = e.target.value / 1000 * cur.tl.total, i = LA.segAt(cur.tl, Math.min(t, cur.tl.total - 1)); cur.held = i < 0 ? undefined : i; show(cur, t); };
+  const underFinger = e => { let best = null, d = 1e9; for (const b of $('sounds').querySelectorAll('button')) { const r = b.getBoundingClientRect(), q = Math.max(0, r.left - e.clientX, e.clientX - r.right) + 4 * Math.max(0, r.top - e.clientY, e.clientY - r.bottom); if (q < d) { d = q; best = [b, r]; } } if (!best) return null; const s = cur.tl.segs[+best[0].dataset.i], u = Math.max(0, Math.min(1, (e.clientX - best[1].left) / best[1].width)); return s.t0 + (s.t1 - s.t0) * u; };
+  let finger = null, dragged = 0; const box = $('sounds');
+  box.onpointerdown = e => { if (e.button || !cur) return; LA.scrub.wake(); dragReady(); finger = { id: e.pointerId, x: e.clientX, y: e.clientY, t: underFinger(e), go: false }; };
+  box.onpointermove = e => { if (!finger || e.pointerId !== finger.id) return; if (!finger.go) { if (Math.hypot(e.clientX - finger.x, e.clientY - finger.y) < 5) return; finger.go = true; try { box.setPointerCapture(e.pointerId); } catch (x) {} } const t = underFinger(e); if (t !== null) dragTo(t, finger.t); };
+  box.onpointerup = box.onpointercancel = e => { if (!finger) return; if (finger.go) { dragged = performance.now(); LA.scrub.up(); } finger = null; };
+  // a tap: the mouth stops on that sound, and she says just that sound once
+  $('sounds').onclick = e => { const b = e.target.closest('button'); LA.scrub.wake(); if (!b || performance.now() - dragged < 350) return; if (st.view === 'person') view('inside'); const s = cur.tl.segs[+b.dataset.i]; if (!s) return; hold(+b.dataset.i); if (dragMarks) { dragTo(s.t1, s.t0); LA.scrub.up(); } };
+  $('scrub').oninput = e => { sliding = true; dragTo(Math.min(cur.tl.total - 1, e.target.value / 1000 * cur.tl.total), Math.max(0, cur.t || 0)); }; $('scrub').onpointerdown = () => { LA.scrub.wake(); dragReady(); }; $('scrub').onchange = () => { sliding = false; LA.scrub.up(); };
   const step = d => { let i = cur.held === undefined ? (d > 0 ? -1 : cur.tl.segs.length) : cur.held; do i += d; while (cur.tl.segs[i] && (cur.tl.segs[i].p === '_' || (cur.tl.segs[i].x && cur.tl.segs[i].x.gem))); if (cur.tl.segs[i]) hold(i); };
   $('prevS').onclick = () => step(-1); $('nextS').onclick = () => step(1);
   $('hear').onclick = () => { const it = item(); if (it && st.tab === 'own') loop ? (halt(), bubble('Stopped. Press Repeat to hear it again.')) : repeat(); else if (it) { bubble(it.en ? `${it.w} — ${it.en}` : it.w); play(it.w, st.lang); } };

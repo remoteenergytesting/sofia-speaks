@@ -150,5 +150,14 @@
     }
     return y;
   }
-  LA.stretch = { make, beats, wav, plan, line, study };
+  /* a held vowel in a slow recording is steadier than any person can hold it, and that is what sounds like a robot. Here it gets the small, never repeating waver
+     in pitch (about a fifth of a half tone) and loudness that every real voice has. No noise is added: that would sound scratchy. Times stay within a few hundredths of a second. */
+  function live(x, sr, seed) {
+    let z = 7; for (const c of String(seed || '')) z = (z * 31 + c.charCodeAt(0)) % 2147483646 + 1; const rnd = () => (z = z * 16807 % 2147483647) / 2147483647, g = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * Math.PI * rnd()), n = x.length, K = 64, m = Math.ceil(n / K) + 2;
+    const band = (hz, sd) => { const st = K / sr * hz * 2.6, p = Array.from({ length: Math.ceil(m * st) + 6 }, g), o = new Float32Array(m); for (let i = 0; i < m; i++) { const u = 1 + i * st, k = Math.floor(u), t = u - k, a = p[k-1], b = p[k], c = p[k+1], d = p[k+2]; o[i] = .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t) * sd / .85; } return o; };
+    const sum = (...L) => L.reduce((a, b) => a.map((v, i) => v + b[i])), w = sum(band(1.1, .006), band(3.2, .009), band(8, .006)), a = sum(band(1.6, .07), band(5, .045), band(17, .018)), s = new Float32Array(m); for (let i = 1; i < m; i++) s[i] = s[i-1] + w[i-1] * K; const end = s[m-1]; for (let i = 0; i < m; i++) s[i] -= end * i / (m - 1);
+    const y = new Float32Array(n); for (let i = 0; i < n; i++) { const k = i / K | 0, f = i / K - k, q = Math.max(1, Math.min(n - 3, i + s[k] + (s[k+1] - s[k]) * f)), j = q | 0, t = q - j, A = x[j-1], b = x[j], c = x[j+1], d = x[j+2]; y[i] = .5 * (2 * b + (c - A) * t + (2 * A - 5 * b + 4 * c - d) * t * t + (3 * b - A - 3 * c + d) * t * t * t) * Math.exp(Math.max(-.35, Math.min(.3, a[k] + (a[k+1] - a[k]) * f))); }
+    return y;
+  }
+  LA.stretch = { live, make, beats, wav, plan, line, study };
 })(typeof window !== 'undefined' ? window : globalThis);

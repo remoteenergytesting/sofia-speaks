@@ -52,7 +52,6 @@
       <g class="mus" fill="none" stroke="#ffb02e" stroke-linecap="round"><path class="mLips" stroke-width="3.2" d=""/><path class="mChin" stroke-width="3" d=""/><g clip-path="url(#${u}q)"><path class="mFront" stroke-width="2.6" d=""/></g><path class="mBack" stroke-width="4" d=""/><path class="mDown" stroke-width="3.4" d=""/><g clip-path="url(#${u}q)"><path class="mTip" stroke-width="3.4" d=""/></g><path class="mSoft" stroke-width="3.6" d=""/></g>
       <path class="ghost" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="1 5" stroke-linecap="round" opacity="0" d=""/>
       <circle class="spot" r="24" fill="url(#${u}g)" cx="-99" cy="-99"/>
-      <path class="touch" fill="none" stroke="#ffe23d" stroke-width="6" stroke-linecap="round" d=""/>
       <g class="voice"><path class="buzz" fill="none" stroke="#7b3ff2" stroke-width="3" stroke-linecap="round" d="M284 351 q5 -7 10 0 t10 0 t10 0"/></g>
       <g class="say" opacity="0" style="transition:opacity .15s" font-family="system-ui,sans-serif"><rect class="sayB" y="352" height="26" rx="13" fill="#1f2c3d" opacity=".88"/><text class="sayT" y="369.500" font-size="11.800" font-weight="700" fill="#fff" text-anchor="middle"></text></g>
     </g></svg>`.replace('<g class="say"', '</g><g class="say"').replace('</defs>', '</defs><g class="hd">').replace('</g></svg>', '</svg>');
@@ -141,9 +140,8 @@
       // touch: the stretch of the roof the tongue is really on, or the lips
       let tc = '', best = [1e9, 0, 0]; for (const k of top) if (k[0] > 119 && k[0] < 296) { const g = k[1] - LA.velumY(k[0], v); if (g < best[0]) best = [g, k[0], k[1]]; if (g < 1.6 && !(v > .4 && k[0] > 268)) tc += (tc ? ' L' : 'M') + pt([k[0], k[1] - .5]); }
       const lipsMeet = p.press > .8 && gap < 1.5, tongueMeets = best[0] < 1.6 && nowP && nowP.stop && nowP.spot && nowP.spot !== 'lips';
-      set('.touch', busy ? (lipsMeet ? `M${n(ux-7)} ${n((uy+ly)/2)} L${n(ux+5)} ${n((uy+ly)/2)}` : tongueMeets && tc.includes('L') ? tc : '') : '');
       const s = q('.spot'), on = nowP && nowP.spot, sp = on === 'lips' ? [ux - 1, uy + gap/2] : on === 'teeth' ? [110, 208] : on && real ? [on[0], on[1] - LA.roofLift(on[0])] : on;
-      { const key = String(on || ''); if (key !== glowKey) { glowKey = key; glowA = 0; } glowA += ((on ? 1 : 0) - glowA) * step; s.setAttribute('opacity', (glowA * (nowP && nowP.trill ? 1 - .8 * LA.flutter(time) : 1)).toFixed(2)); } // on a rolled r it blinks with every beat
+      { const key = String(on || ''); if (key !== glowKey) { glowKey = key; glowA = 0; } glowA += ((on && on !== 'lips' && on !== 'teeth' ? 1 : 0) - glowA) * step; /* nothing yellow on her lips */ s.setAttribute('opacity', (glowA * (nowP && nowP.trill ? 1 - .8 * LA.flutter(time) : 1)).toFixed(2)); } // on a rolled r it blinks with every beat
       // always the same regular view: it never moves closer, also not while a sound is held or the slider is dragged
       { near = 0; if (sp) aim = [aim[0] + (sp[0] - aim[0]) * step * .5, aim[1] + (sp[1] - aim[1]) * step * .5]; const k = 1 - .3 * near, w = 336 * k, h = 318 * k, x = 16 + (Math.max(16, Math.min(352 - w, aim[0] - w * .5)) - 16) * near, y = 70 + (Math.max(70, Math.min(388 - h, aim[1] - h * .5)) - 70) * near; let V = [x, y, w, h];
         if (real) { // the whole window is filled: wider windows see more, but never past the picture's right or lower edge
