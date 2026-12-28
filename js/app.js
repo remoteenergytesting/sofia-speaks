@@ -20,11 +20,13 @@
   // no sudden jumps: when the clock changes, a word starts early or a sound is tapped, the mouth travels there
   let glide = null, shown = null, from = null; const far = (a, b) => ['jaw', 'open', 'round', 'spread', 'tuck', 'press', 'tl', 'rr', 'th'].some(k => Math.abs(a[k] - b[k]) > .06) || a.tongue.some((q, i) => Math.abs(q[1] - b.tongue[i][1]) > 3);
   const travel = (pose, key, ms) => { const n = performance.now(); if (key !== from) { glide = shown && far(shown, pose) ? { a: shown, t0: n, ms } : null; from = key; } if (glide) { const u = (n - glide.t0) / glide.ms; if (u >= 1) glide = null; else pose = LA.mix(glide.a, pose, LA.smooth(0, 1, u)); } return shown = pose; };
+  // a word begins from wherever her mouth is right now: straight into the first sound, never back to the closed resting mouth first
+  let lead = null; const into = (raw, t) => { if (lead.t0 === null) lead.t0 = t; const u = Math.max(0, Math.min(1, (t - lead.t0) / Math.max(1, lead.end - lead.t0))); if (u >= 1) { lead = null; return raw; } return LA.mix(lead.a, LA.mix(lead.to, raw, LA.smooth(.6, 1, u)), LA.smooth(0, 1, u)); };
   const cue = LA.Cue();
   const soft = LA.soft;
   function show(c, t, shut) {
     c = c || cur; if (!c) return; c.t = t;
-    const s = LA.segAt(c.tl, t), seg = c.tl.segs[s], raw = clock && clock.c === c && clock.near ? soft(c.K, clock.near, clock.f) : LA.poseAt((clock && clock.K) || c.K, t), pose = travel(shut ? LA.mix(raw, LA.pose('_'), shut) : raw, clock || 'still' + c.held, clock ? 130 : 240);
+    const s = LA.segAt(c.tl, t), seg = c.tl.segs[s], raw = clock && clock.c === c && clock.near ? soft(c.K, clock.near, clock.f) : LA.poseAt((clock && clock.K) || c.K, t), pose = travel(shut ? LA.mix(raw, LA.pose('_'), shut) : lead && lead.run === run && clock && clock.c === c ? into(raw, t) : raw, clock || 'still' + c.held, clock ? 130 : 240);
     face.set(pose, c.lang !== 'en' && clock && clock.c === c ? LA.prosody(c.tl, t) : null);
     if (c.lang !== 'en') { inside.set(pose, seg && !(c === clock?.c && clock.shut > .15) ? { id: seg.p, still: !clock } : null, performance.now()); if (c === cur) mark(s, t); }
     const say = c.lang !== 'en' && seg && st.view !== 'inside' && st.view !== 'both' ? cue(seg.p, performance.now(), !clock) : ''; $('cue').classList.toggle('on', !!say); if (say) $('cue').textContent = say;
@@ -62,19 +64,20 @@
   const calKey = (lang, rate, n) => { const v = LA.voice.pick(lang); return 'cal3.' + (v ? v.name : 'none') + '.' + rate + (n < 2 ? '.one' : ''); };
   // say something and move the mouth with it. Resolves true if it ran to the end.
   async function play(text, lang, o = {}) {
-    quiet(); const me = run; if (LA.listen.tail) { await Promise.race([LA.listen.tail, new Promise(z => setTimeout(z, LA.listen.idleOpen ? 300 : 3000))]); if (me !== run) return false; } // the microphone is still closing
+    const mouth = shown; quiet(); const me = run; if (LA.listen.tail) { await Promise.race([LA.listen.tail, new Promise(z => setTimeout(z, LA.listen.idleOpen ? 300 : 3000))]); if (me !== run) return false; } // the microphone is still closing
     const c = lang === 'en' ? load(text, 'en') : setCur(text); lastMark = -2;
+    { const q = c.tl.segs[0], end = q ? q.t0 + Math.min(40, (q.t1 - q.t0) / 2) : 0; lead = q && mouth && far(mouth, LA.pose('_')) ? { run: me, a: mouth, to: LA.poseAt(c.K, end), t0: null, end } : null; }
     const speed = o.speed || (lang === 'en' ? 1 : st.speed);
     const short = lang !== 'en' && c.an.words.length <= 3;
     // small timing errors are walked off bit by bit (want -> at), so the mouth never hops
     const S = c.tl.segs, slow = slowBy(speed); LA.beat = 40 * Math.min(4, slow); const own = lang !== 'en' && LA.voice.ready(text, lang), pl = lang !== 'en' && LA.voice.pieces(text, lang, c.an, c.tl); let rec = null, rate = 1;
-    if (pl) { if (pl[0].whole && slow === 1) { rec = own; rate = short ? .86 : .92; }
+    if (pl) { if (pl[0].whole && slow === 1) { rec = own; rate = 1; /* as recorded: the browser's own slowing made short words rough */ }
       else { try { rec = await LA.voice.make(text, lang, c.an, c.tl, slow === 1 ? 1.09 : slow); } catch (e) { if (pl[0].whole) { rec = own; rate = 1 / Math.min(4, slow); } } if (me !== run) return false; } }
     const marks = rec && rec.marks;
     if (rec && marks.length === S.length + 1) { // her own voice: every mouth shape sits on the moment its sound is heard
       const curve = LA.way(marks, c.tl); let at = 0, want = 0;
       const p0 = performance.now(); clock = { c, pos: n => Math.min(curve(0), n - p0 - 330 + Math.min(0, curve(0))) }; await new Promise(z => setTimeout(z, 330)); if (me !== run) return false;
-      const r = await LA.voice.sayRec(rec, { rate, start: () => { if (me === run) { at = want = performance.now(); let ln = at; clock = { c, pos: n => { const g = Math.max(0, Math.min(50, n - ln)); ln = Math.max(ln, n); at += Math.max(-.12 * g, Math.min(.12 * g, want - at)); return curve((n - at) * rate); }, near: ms => curve((performance.now() - at + ms) * rate), f: LA.ease(slow), end() {} }; } }, at: ms => { const w = performance.now() - ms / rate; if (Math.abs(w - at) > 30) want = w; if (w - at > 260) at = w; } });
+      const r = await LA.voice.sayRec(rec, { rate, start: (_, ms = 0) => { if (me === run) { at = want = performance.now() - ms / rate; let ln = performance.now(); clock = { c, pos: n => { const g = Math.max(0, Math.min(50, n - ln)); ln = Math.max(ln, n); at += Math.max(-.12 * g, Math.min(.12 * g, want - at)); return curve((n - at) * rate); }, near: ms => curve((performance.now() - at + ms) * rate), f: LA.ease(slow), end() {} }; } }, at: ms => { const w = performance.now() - ms / rate; if (Math.abs(w - at) > 30) want = w; if (w - at > 260) at = w; } });
       if (me !== run) return false; if (r.spoken) { while (clock && me === run) await new Promise(z => setTimeout(z, 30)); return me === run; }
     }
     // always the whole word, never cut into pieces: a piece said alone ("ho" ... "la") is not how anybody says it
@@ -98,7 +101,7 @@
     else if (glide && cur) show(cur, cur.t);
     else if (cur && cur.held !== undefined && (st.view === 'inside' || st.view === 'both')) { const s = cur.tl.segs[cur.held]; inside.set(LA.poseAt(cur.K, cur.t), { id: s.p, still: true }, n); }
     if (clock && face.beat) { const c = clock.c, s = c.tl.segs[LA.segAt(c.tl, clock.pos(n))], v = s && s.p !== '_' && LA.PHONES[s.p].type === 'vowel' && c.an.words[s.w].syls[s.s].stress ? s : null; if (v && v !== beatOn) face.beat(n); beatOn = v; } // brows, nod or eyes go with the strong syllable
-    face.idle(n, !!clock);
+    face.idle(n, !!clock); if (inside.tick) inside.tick(n);
   }
   function hold(i) { halt(); const s = cur.tl.segs[i]; if (!s) return; cur.held = i; show(cur, s.mid); }
   function noVoice() { bubble(`This device has no ${L().name} voice, so I can only show the movement. You can add one in the device's voice settings.`); }
@@ -113,9 +116,9 @@
     const topics = new Map(); L().lessons.forEach((l, i) => { const g = l.group || 'Lessons'; topics.set(g, (topics.get(g) || '') + `<option value="${i}">${esc(l.name)}</option>`); });
     $('lesson').innerHTML = [...topics].map(([g, o]) => `<optgroup label="${esc(g)}">${o}</optgroup>`).join(''); $('lesson').value = st.lesson;
     const it = item(); $('result').innerHTML = ''; st.target = 'word'; editing(!it);
-    ['hear','speak','next','back'].forEach(b => $(b).disabled = !it); $('moves').hidden = !it; $('next').classList.toggle('main', own); $('speak').classList.toggle('main', !own); $('hear').textContent = 'Hear it'; loopShow();
-    if (!it) { $('sounds').innerHTML = ''; $('ownText').value = st.all; $('card').hidden = true; $('count').textContent = ''; $('next').textContent = `Next ${what} ›`; bubble('Type or paste anything, then press "Practice this".'); typing(); return; }
-    const last = idx() === items().length - 1; $('card').hidden = false; $('count').textContent = (own ? what[0].toUpperCase() + what.slice(1) + ' ' : '') + `${idx() + 1} of ${items().length}`; $('back').disabled = idx() === 0;
+    ['hear','speak','next','back'].forEach(b => $(b).disabled = !it); $('pops').hidden = !it; $('next').classList.toggle('main', own); $('speak').classList.toggle('main', !own); $('hear').textContent = 'Hear it'; loopShow();
+    if (!it) { $('sounds').innerHTML = ''; $('ownText').value = st.all; pop(); $('count').textContent = ''; $('next').textContent = `Next ${what} ›`; bubble('Type or paste anything, then press "Practice this".'); typing(); return; }
+    const last = idx() === items().length - 1; if (open === 'result') pop(); $('count').textContent = (own ? what[0].toUpperCase() + what.slice(1) + ' ' : '') + `${idx() + 1} of ${items().length}`; $('back').disabled = idx() === 0;
     $('next').textContent = last && !own ? 'Next lesson ›' : last && items().length > 1 ? 'Start over' : own ? `Next ${what} ›` : 'Next ›'; $('next').disabled = items().length < 2;
     setCur(it.w); const an = cur.an, long = it.w.length > 22, guessed = an.words.some(w => w.guessed);
     $('card').innerHTML = `${it.en ? `<div class="en">${esc(it.en)}</div>` : ''}<p class="w${long ? ' long' : ''}" lang="${st.lang}">${esc(it.w)}</p>
@@ -124,12 +127,13 @@
       ${guessed ? '<p class="note">Italian spelling does not always show which part is strong. For some of these words the marks and mouth are my best guess, so follow the voice.</p>' : ''}
       ${it.s ? `<div class="sent"><h2>In a sentence</h2><p class="s" lang="${st.lang}">${sentence(it.s)}</p><p class="en">${esc(it.sEn)}</p><p class="note">${esc(LA.analyse(it.s, st.lang).words.map(w => w.respell).join('  '))}</p><div class="row"><button id="hearS">Hear sentence</button><button id="speakS">Speak sentence</button></div></div>` : ''}
       ${story() ? `<div class="sent story"><h2>${esc(L().lessons[st.lesson].name)}</h2><p class="s" lang="${st.lang}">${items().map((x, i) => `<button data-l="${i}" class="${i === st.i ? 'on' : ''}">${esc(x.w)}</button>`).join(' ')}</p><div class="row"><button id="hearAll">Hear it all</button></div></div>` : ''}`;
-    if (story()) { $('hearAll').onclick = hearAll; $('card').querySelectorAll('[data-l]').forEach(b => b.onclick = () => { halt(); LA.listen.cancel(); st.i = +b.dataset.l; draw(); teach(); }); }
-    if (it.s) { $('hearS').onclick = () => { bubble('Listen to the whole sentence.'); play(it.s, st.lang); }; $('speakS').onclick = () => speak(it.s); }
+    if (story()) { $('hearAll').onclick = hearAll; $('card').querySelectorAll('[data-l]').forEach(b => b.onclick = () => { pop(); halt(); LA.listen.cancel(); st.i = +b.dataset.l; draw(); teach(); }); }
+    if (it.s) { $('hearS').onclick = () => { pop(); bubble('Listen to the whole sentence.'); play(it.s, st.lang); }; $('speakS').onclick = () => speak(it.s); }
+    if (open) pop(open);
   }
   const story = () => st.tab !== 'own' && !!L().lessons[st.lesson].text;
   // the whole text, line after line, until the end or until anything else is pressed
-  async function hearAll() { const l = st.lesson; for (let i = 0; i < items().length; i++) { halt(); st.i = i; draw(); const it = item(); bubble(`${it.w} — ${it.en}`); if (!await play(it.w, st.lang) || st.lesson !== l || item() !== it) return; await new Promise(r => setTimeout(r, 450)); if (st.lesson !== l || item() !== it) return; } bubble('That was all of it. Now say it line by line.'); }
+  async function hearAll() { pop(); const l = st.lesson; for (let i = 0; i < items().length; i++) { halt(); st.i = i; draw(); const it = item(); bubble(`${it.w} — ${it.en}`); if (!await play(it.w, st.lang) || st.lesson !== l || item() !== it) return; await new Promise(r => setTimeout(r, 450)); if (st.lesson !== l || item() !== it) return; } bubble('That was all of it. Now say it line by line.'); }
   function sentence(s) { const an = LA.analyse(s, st.lang); let o = '', p = 0; an.words.forEach((w, i) => { o += esc(s.slice(p, w.start)) + `<span data-t="${esc(s)}" data-w="${i}">${esc(w.text)}</span>`; p = w.end; }); return o + esc(s.slice(p)); }
   // she only says the word itself; everything else is written, not spoken
   async function teach() { const it = item(); if (!it) return; if (st.tab === 'own') return repeat(); bubble(it.en ? `${it.w} — ${it.en}` : it.w); if (await play(it.w, st.lang) && item() === it) bubble('Your turn. Press Speak, and say it after me.'); }
@@ -145,7 +149,7 @@
   }
   async function speak(text) {
     if (busy) return;
-    halt(); const N = LA.listen; st.target = text; setCur(text);
+    pop(); halt(); const N = LA.listen; st.target = text; setCur(text);
     if (!N.supported) { bubble('This browser cannot turn speech into words. Record yourself and compare instead.'); return compareBox(text); }
     const state = await N.local(L().recog); let local = state === 'available';
     if (!local && !store.get('okSend', false)) { const a = await askPrivacy(state); if (a === 'rec') return compareBox(text); if (a === 'no') return; if (a === 'get') { bubble('Your browser is getting the language pack. This can take a minute.'); local = await N.install(L().recog); if (!local) { bubble('The pack could not be installed.'); return; } } else store.set('okSend', true); }
@@ -176,12 +180,12 @@
       ${one ? '' : `<div class="chips">${s.words.map(w => `<button class="${w.state}" data-say="${esc(w.word)}">${esc(w.word)}</button>`).join('')}</div>`}${fixes}${polish}
       <div class="row"><button data-try="${esc(text)}">Try again</button><button id="cmp">Record and compare</button></div>
       <details><summary>What this score means</summary>It counts the words the computer understood. It cannot see your tongue or grade your accent, and it can guess words from context, so a good score means “understandable”, not “perfect”. To check your accent, record yourself and compare with Sofia.</details></div>`;
-    $('cmp').onclick = () => compareBox(text); wire(); $('result').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); mood(s.right === s.total ? 'h' : 'e', 9000); guide(say); return s;
+    $('cmp').onclick = () => compareBox(text); wire(); pop('result'); mood(s.right === s.total ? 'h' : 'e', 9000); guide(say); return s;
   }
   function wire() {
     $('result').querySelectorAll('[data-say]').forEach(b => b.onclick = () => play(b.dataset.say, st.lang));
     $('result').querySelectorAll('[data-try]').forEach(b => b.onclick = () => speak(b.dataset.try));
-    $('result').querySelectorAll('[data-show]').forEach(b => b.onclick = () => { view('inside'); setCur(b.dataset.show); const i = cur.tl.segs.findIndex(s => s.p === b.dataset.p || s.p.replace('ʲ','') === b.dataset.p); hold(i < 0 ? 0 : i); $('stage').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+    $('result').querySelectorAll('[data-show]').forEach(b => b.onclick = () => { view('inside'); setCur(b.dataset.show); const i = cur.tl.segs.findIndex(s => s.p === b.dataset.p || s.p.replace('ʲ','') === b.dataset.p); hold(i < 0 ? 0 : i); pop('moves'); });
   }
   function compareBox(text, keep) {
     const can = LA.listen.canRecord;
@@ -190,7 +194,7 @@
     if (can) $('rRec').onclick = async e => { const b = e.target; if (rec) { const r = rec; rec = null; url = await r.stop(); b.textContent = 'Record again'; $('rMe').disabled = false; bubble('Now listen to me, then to you.'); return; }
       halt(); try { rec = await LA.listen.record(); b.textContent = 'Stop'; bubble(`Say: ${text}`); } catch (x) { bubble('The microphone is blocked or missing. Allow it in the browser, then try again.'); } };
     $('rMe').onclick = () => { halt(); new Audio(url).play(); };
-    if (!keep) $('result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    pop('result');
   }
 
   /* ---------- my words ---------- */
@@ -203,13 +207,20 @@
   /* The box under the view buttons is the one place to type. Resting, it shows the current word or line; touched, it opens for typing. */
   function editing(on) { st.edit = on; document.body.classList.toggle('editing', on); $('edit').hidden = !on; }
   function typing() { const b = $('ownText'), t = b.value.slice(0, b.selectionStart ?? 0).split('\n').length - 1, l = b.value.split('\n')[t] || ''; how(LA.analyse(LA.voice.fix(l, st.lang), st.lang), l); }
-  function openBox() { if (st.edit) return; halt(); LA.listen.cancel(); editing(true); const b = $('ownText'); if (st.tab === 'own') { const line = item() && item().w, at = st.all.toLowerCase().indexOf((line || '').toLowerCase()); b.value = st.all; const p = at < 0 ? b.value.length : at + line.length; b.setSelectionRange(p, p); } else b.select(); bubble('Type or paste anything, then press "Practice this".'); typing(); }
+  function openBox() { if (st.edit) return; pop(); halt(); LA.listen.cancel(); editing(true); const b = $('ownText'); if (st.tab === 'own') { const line = item() && item().w, at = st.all.toLowerCase().indexOf((line || '').toLowerCase()); b.value = st.all; const p = at < 0 ? b.value.length : at + line.length; b.setSelectionRange(p, p); } else b.select(); bubble('Type or paste anything, then press "Practice this".'); typing(); }
   function useOwn() { const t = $('ownText').value; if (!/[\p{L}\d]/u.test(t)) return bubble('Type a word first.'); if (st.tab === 'own') store.set('own.' + st.lang, t); st.tab = 'own'; st.all = t; st.own = splitOwn(LA.voice.fix(t, st.lang), st.ownMode); st.ownI = 0; $('ownText').blur(); halt(); draw(); window.scrollTo(0, 0); if (st.own.length) teach(); }
   // everything needed while practicing fits on one screen: the picture takes the room that is left
   let fitN = 0; function fit() { if (!fitN) fitN = requestAnimationFrame(() => { fitN = 0; const b = $('ownText'), v = window.visualViewport, H = v ? v.height * v.scale : innerHeight, foot = document.querySelector('footer'), room = Math.floor(H - document.querySelector('header').offsetHeight - foot.offsetHeight); document.body.classList.toggle('tight', st.edit && room < 430 && innerWidth < 900);
-    const have = room - (innerWidth >= 900 && innerHeight > 520 ? 122 : 0), F = $('first'); F.style.setProperty('--room', have + 'px');
+    document.documentElement.style.setProperty('--mainH', room + 'px'); document.documentElement.style.setProperty('--foot', foot.offsetHeight + 'px'); // the sounds panel lies over the lines under the buttons and the lower keys, so the picture keeps its size
+    const have = room, F = $('first'); $('pop').style.minHeight = open === 'moves' ? Math.max(120, H - $('how').getBoundingClientRect().top + 1) + 'px' : ''; F.style.setProperty('--room', have + 'px');
     for (const k of ['', 'c1', 'c2', 'c3']) { F.className = k; b.style.height = 'auto'; b.style.height = Math.min(b.scrollHeight + 3, st.edit ? Math.max(76, room * .4) : 120) + 'px'; if (F.offsetHeight <= have + 1) break; } /* a long line gets smaller letters until all of it fits */ const g = $('stage'); g.classList.toggle('side', g.clientWidth > g.clientHeight * 1.15); }); }
   addEventListener('resize', fit); if (window.visualViewport) visualViewport.addEventListener('resize', fit);
+
+  /* everything that is not the picture opens on top, and nothing needs scrolling: the meaning, the sounds, the score */
+  let open = null; function pop(p) { open = p || null; $('pop').hidden = !open; for (const k of ['card', 'moves', 'result']) $(k).hidden = k !== open; $('pop').className = open || ''; $('pop').scrollTop = 0; $('pops').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.p === open); b.setAttribute('aria-expanded', b.dataset.p === open); });
+    if (open) { const P = $('pop'); for (const k of ['', 'p1', 'p2']) { P.className = open + ' ' + k; if (P.scrollHeight <= P.clientHeight + 1) break; } } fit(); }
+  $('pops').onclick = e => { const p = e.target.dataset.p; if (!p) return; const was = open; pop(was === p ? null : p); if (open === 'moves' && st.view === 'person') view('inside'); };
+  $('popX').onclick = () => pop(); addEventListener('keydown', e => { if (e.key === 'Escape' && open) pop(); }); $('stage').addEventListener('click', () => open && open !== 'moves' && pop());
 
   /* ---------- buttons ---------- */
   function view(v) { st.view = v; $('person').hidden = v === 'inside'; if (face.close) face.close(v === 'lips' || v === 'both'); $('inside').hidden = v !== 'inside' && v !== 'both'; $('stage').classList.toggle('whole', v === 'person'); $('stage').classList.toggle('both', v === 'both'); fit(); $('cue').classList.remove('on'); $('views').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
@@ -231,7 +242,7 @@ function ownLoad() { st.all = store.get('own.' + st.lang, L().sample); st.own = 
   $('prevS').onclick = () => step(-1); $('nextS').onclick = () => step(1);
   $('hear').onclick = () => { const it = item(); if (it && st.tab === 'own') loop ? (halt(), bubble('Stopped. Press Repeat to hear it again.')) : repeat(); else if (it) { bubble(it.en ? `${it.w} — ${it.en}` : it.w); play(it.w, st.lang); } };
   $('speak').onclick = () => busy ? ($('speak').lastChild.textContent = 'Stopping…', LA.listen.stop()) : item() && speak(item().w); $('next').onclick = () => move(1); $('back').onclick = () => move(-1);
-  $('card').onclick = e => { const b = e.target.closest('[data-w]'); if (!b) return; const an = LA.analyse(b.dataset.t, st.lang), w = an.words[+b.dataset.w]; const s = b.dataset.s;
+  $('card').onclick = e => { const b = e.target.closest('[data-w]'); if (!b) return; pop(); const an = LA.analyse(b.dataset.t, st.lang), w = an.words[+b.dataset.w]; const s = b.dataset.s;
     // a tapped piece: she says the whole word, then stops on that piece's vowel to show it
     play(w.text, st.lang, { speed: st.speed }).then(ok => { if (!ok || s === undefined) return; setCur(b.dataset.t); const i = cur.tl.segs.findIndex(q => q.w === +b.dataset.w && q.s === +s && LA.PHONES[q.p].type === 'vowel'); if (i >= 0) hold(i); }); };
   LA.app = { st, play, speak, result, show, hold, view, speed, draw, splitOwn, get cur() { return cur; }, get clock() { return clock; } };

@@ -22,12 +22,15 @@
   };
   const VS = `attribute vec4 a;attribute vec4 u01,u23,u45,u67;attribute vec4 e;attribute float s;varying float sh;uniform vec4 view;varying vec2 b;varying vec4 k01,k23,k45,k67;varying vec4 ev;
     void main(){sh=s;b=a.zw;k01=u01;k23=u23;k45=u45;k67=u67;ev=e;gl_Position=vec4((a.x-view.x)/view.z*2.-1.,1.-(a.y-view.y)/view.w*2.,0.,1.);}`;
-  const FS = `precision highp float;varying vec2 b;varying vec4 k01,k23,k45,k67;varying vec4 ev;varying float sh;uniform sampler2D base,mouths,blink,grain;uniform float pores;uniform vec4 w0,w1;uniform vec2 bw;uniform float lod;
-    void main(){vec3 c=texture2D(base,b,lod).rgb;float s=dot(w0,vec4(1.))+dot(w1,vec4(1.));
-      if(s>.001&&ev.x>.001){vec3 m=(texture2D(mouths,k01.xy,lod).rgb*w0.x+texture2D(mouths,k01.zw,lod).rgb*w0.y+texture2D(mouths,k23.xy,lod).rgb*w0.z+texture2D(mouths,k23.zw,lod).rgb*w0.w+texture2D(mouths,k45.xy,lod).rgb*w1.x+texture2D(mouths,k45.zw,lod).rgb*w1.y+texture2D(mouths,k67.xy,lod).rgb*w1.z+texture2D(mouths,k67.zw,lod).rgb*w1.w)/s;c=mix(c,m,ev.x*min(s,1.));}
+  const FS = `precision highp float;varying vec2 b;varying vec4 k01,k23,k45,k67;varying vec4 ev;varying float sh;uniform sampler2D base,mouths,blink,grain;uniform float pores;uniform vec4 w0,w1;uniform vec2 bw;uniform float lod,det,sb;
+    void main(){vec3 c=texture2D(base,b,lod).rgb,cb=c;if(det>.01)cb=texture2D(base,b,sb).rgb;float s=dot(w0,vec4(1.))+dot(w1,vec4(1.));
+      if(s>.001&&ev.x>.001){vec3 m=(texture2D(mouths,k01.xy,lod).rgb*w0.x+texture2D(mouths,k01.zw,lod).rgb*w0.y+texture2D(mouths,k23.xy,lod).rgb*w0.z+texture2D(mouths,k23.zw,lod).rgb*w0.w+texture2D(mouths,k45.xy,lod).rgb*w1.x+texture2D(mouths,k45.zw,lod).rgb*w1.y+texture2D(mouths,k67.xy,lod).rgb*w1.z+texture2D(mouths,k67.zw,lod).rgb*w1.w)/s;c=mix(c,m,ev.x*min(s,1.));if(det>.01){vec3 mb=(texture2D(mouths,k01.xy,sb).rgb*w0.x+texture2D(mouths,k01.zw,sb).rgb*w0.y+texture2D(mouths,k23.xy,sb).rgb*w0.z+texture2D(mouths,k23.zw,sb).rgb*w0.w+texture2D(mouths,k45.xy,sb).rgb*w1.x+texture2D(mouths,k45.zw,sb).rgb*w1.y+texture2D(mouths,k67.xy,sb).rgb*w1.z+texture2D(mouths,k67.zw,sb).rgb*w1.w)/s;cb=mix(cb,mb,ev.x*min(s,1.));}}
+      if(det>.01)c=clamp(c+det*.75*clamp(c-cb,-.16,.16),0.,1.); // close up: the picture's own fine detail brought out
       float bk=b.x<.505?bw.x:bw.y;if(bk>.001&&ev.y>.001)c=mix(c,texture2D(blink,ev.zw).rgb,ev.y*bk);
       // pores: fine texture fixed to her skin (it travels with it), only on skin, softer on the lips
       float lum=dot(c,vec3(.3,.59,.11)),red=(c.r-c.g)/max(c.r,.05),sk=smoothstep(.22,.42,lum)*smoothstep(.14,.24,red)*(1.-.65*smoothstep(.36,.46,red));vec3 g=texture2D(grain,b*8.).rgb-.5;c*=1.+pores*sk*(g.r*.105+(texture2D(grain,b.yx*3.1).g-.5)*.05);
+      // close up: the fine creases of real lips, fanning out from the middle, finer than the picture holds
+      float lp=det*smoothstep(.33,.44,red)*smoothstep(.25,.75,ev.x);if(lp>.01){float v=b.y-.592,fx=(b.x-.5)*(1.-2.2*abs(v))+.012*sin(b.x*61.)*v*8.+(texture2D(grain,b*1.3).r-.5)*.004;float cr=.8*(texture2D(grain,vec2(fx*6.,b.y*6.5)).b-.5)+.55*(texture2D(grain,vec2(fx*13.+.3,b.y*11.)).b-.5);c*=1.+lp*cr*.27;c+=lp*max(cr,0.)*smoothstep(.5,.8,lum)*.2;}
       gl_FragColor=vec4(c*(1.+sh*vec3(.85,1.,1.1)),1.);}`;
   const VI = `attribute vec2 p,t;uniform vec4 view;varying vec2 q,uv;void main(){q=p;uv=t;gl_Position=vec4((p.x-view.x)/view.z*2.-1.,1.-(p.y-view.y)/view.w*2.,0.,1.);}`;
   // inside of the mouth: kind 0 dark space, 1 pictures of teeth or tongue, 2 eyeball. lip = x centre, half width, top y at centre, top y at corner
@@ -36,7 +39,7 @@
       if(kind>1.5){vec2 d=(q-gaze.xy);float f=1.-smoothstep(9.,30.,length(d*vec2(1.,1.25)));vec4 c=texture2D(tex,(q-gaze.zw*f)/1024.);gl_FragColor=vec4(c.rgb,1.);return;}
       float sh=mix(.42,1.,smoothstep(-1.,9.,q.y-top))*(1.-.62*smoothstep(.45,1.05,abs(x)));
       if(kind<.5){float r=smoothstep(0.,1.,length(vec2(x,(q.y-mix(top,bot,.35))/max(bot-top,14.)*1.5)));gl_FragColor=vec4(mix(vec3(.05,.018,.018),vec3(.19,.075,.07),r)*mix(.8,1.,sh),1.);return;}
-      vec4 c=texture2D(tex,uv);vec3 g=c.rgb*sh*dim;if(lift>.0){float v=clamp((uv.y-.48)/.5,0.,1.);g=mix(g,g*vec3(1.06,.86,.86)+vec3(.05,.0,.0)*(1.-v),lift*.6);}
+      vec4 c=texture2D(tex,uv);vec3 g=c.rgb*sh*dim*mix(vec3(1.16,.9,.82),vec3(1.),smoothstep(.2,.95,sh));if(lift>.0){float v=clamp((uv.y-.48)/.5,0.,1.);g=mix(g,g*vec3(1.06,.86,.86)+vec3(.05,.0,.0)*(1.-v),lift*.6);}
       gl_FragColor=vec4(g,1.)*c.a*fade;}`;
 
   LA.PhotoFace = function (el) {
@@ -44,7 +47,7 @@
     const cv = document.createElement('canvas'); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Sofia, your guide'); cv.style.cssText = 'width:100%;height:100%;display:block';
     const gl = cv.getContext('webgl', { antialias: true, depth: true, alpha: false, preserveDrawingBuffer: !!LA.keepPixels }); if (!gl) return null;
     const prog = (v, f) => { const p = gl.createProgram(); [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].forEach(([t, s]) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(x)); gl.attachShader(p, x); }); gl.linkProgram(p); p.u = n => p[n] ?? (p[n] = gl.getUniformLocation(p, n)); return p; };
-    const P1 = prog(VS, FS), P2 = prog(VI, FI), LT = LA.FrontTongue(gl, prog), n = D.n, nf = D.nf, KEYS = D.keys, [X0, Y0, SW, SH, NC, NR] = D.sheet;
+    const P3 = prog(`attribute vec3 v;uniform vec4 view;varying float a;void main(){a=v.z;gl_Position=vec4((v.x-view.x)/view.z*2.-1.,1.-(v.y-view.y)/view.w*2.,0.,1.);}`, `precision mediump float;varying float a;void main(){gl_FragColor=vec4(vec3(.15,.045,.045)*a,a);}`), P1 = prog(VS, FS), P2 = prog(VI, FI), LT = LA.FrontTongue(gl, prog), n = D.n, nf = D.nf, KEYS = D.keys, [X0, Y0, SW, SH, NC, NR] = D.sheet;
     const pos = new Float32Array(D.pos), z = new Float32Array(D.z); const Z0 = Math.max(...z.subarray(nf));
     const cur = new Float32Array(n * 2), va = new Float32Array(n * 4), vk = [0,1,2,3].map(() => new Float32Array(n * 4)), ve = new Float32Array(n * 4);
     const cell = KEYS.map((k, i) => [i % NC, Math.floor(i / NC)]), KP = KEYS.map(k => D.key[k]);
@@ -71,7 +74,9 @@
       const N = 256, h = new Float32Array(N * N), q = new Float32Array(N * N), px = new Uint8Array(N * N * 4); let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
       for (let k = 0; k < 5200; k++) { const x = rnd() * N, y = rnd() * N, s = .9 + rnd() * 1.1, a = .4 + rnd() * .6; for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) { const X = Math.floor(x) + i, Y = Math.floor(y) + j, d = ((X - x) ** 2 + (Y - y) ** 2) / (s * s); h[((Y + N) % N) * N + (X + N) % N] -= a * Math.exp(-d / 2); } }
       for (let i = 0; i < N * N; i++) q[i] = h[i] - .5 * (h[(i + 2) % (N * N)] + h[(i + N * 2) % (N * N)]); // light from above left gives each dimple a bright and a dark side
-      const mean = q.reduce((a, b) => a + b, 0) / q.length, sd = Math.sqrt(q.reduce((a, b) => a + (b - mean) ** 2, 0) / q.length); for (let i = 0; i < N * N; i++) { const v = clamp(127.5 + (q[i] - mean) / sd * 34, 0, 255); px[i*4] = v; px[i*4+1] = v; px[i*4+2] = 127; px[i*4+3] = 255; }
+      const cr = new Float32Array(N * N); for (let k = 0; k < 150; k++) { const x0 = rnd() * N, y0 = rnd() * N, len = 40 + rnd() * 150, wd = .8 + rnd() * 1.7, a = .35 + rnd() * .65, ph = rnd() * 6, sl = (rnd() - .5) * .16; for (let j = 0; j < len; j++) { const t = j / len, x = x0 + sl * j + Math.sin(j / 21 + ph) * 1.6, A = a * Math.sin(Math.PI * t); for (let i = -7; i <= 7; i++) { const X = Math.floor(x) + i, d = (X - x) / wd; cr[((Math.floor(y0 + j)) % N) * N + ((X % N) + N) % N] += A * (-Math.exp(-d * d / 2) + .55 * Math.exp(-(d - 2.1) * (d - 2.1) / 2)); } } }
+      const cm = cr.reduce((a, b) => a + b, 0) / cr.length, cs = Math.sqrt(cr.reduce((a, b) => a + (b - cm) ** 2, 0) / cr.length);
+      const mean = q.reduce((a, b) => a + b, 0) / q.length, sd = Math.sqrt(q.reduce((a, b) => a + (b - mean) ** 2, 0) / q.length); for (let i = 0; i < N * N; i++) { const v = clamp(127.5 + (q[i] - mean) / sd * 34, 0, 255); px[i*4] = v; px[i*4+1] = v; px[i*4+2] = clamp(127.5 + (cr[i] - cm) / cs * 38, 0, 255); px[i*4+3] = 255; }
       const t = tex.grain = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     } const T = (name, alpha) => new Promise((ok, no) => { const im = new Image(); im.onload = () => { const t = tex[name] = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, alpha); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); const pot = im.width === im.height && (im.width & (im.width - 1)) === 0; if (pot) gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, pot ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); ok(); }; im.onerror = no; im.src = DIR + name + '.webp'; });
     el.innerHTML = ''; el.append(cv);
@@ -140,12 +145,21 @@
       }
       // ---- layer 2: skin, with holes for eyes and mouth
       gl.disable(gl.BLEND); gl.useProgram(P1); gl.uniform4fv(P1.u('view'), view); gl.uniform1f(P1.u('lod'), 0); gl.uniform4fv(P1.u('w0'), cw.subarray(0, 4)); gl.uniform4fv(P1.u('w1'), cw.subarray(4)); gl.uniform2f(P1.u('bw'), sm(.05, .7, bkL), sm(.05, .7, bkR)); gl.bindBuffer(gl.ARRAY_BUFFER, bs); gl.bufferData(gl.ARRAY_BUFFER, shade, gl.DYNAMIC_DRAW); bind(P1, 's', bs, 1);
-      gl.uniform1f(P1.u('pores'), 1); ['base', 'mouths', 'blink', 'grain'].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[t]); gl.uniform1i(P1.u(t), i); });
+      const px1 = cv.width / view[2]; gl.uniform1f(P1.u('pores'), 1); gl.uniform1f(P1.u('det'), sm(1.5, 3, px1)); gl.uniform1f(P1.u('sb'), Math.log2(Math.max(1, px1)) + 1.35); ['base', 'mouths', 'blink', 'grain'].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[t]); gl.uniform1i(P1.u(t), i); });
       gl.bindBuffer(gl.ARRAY_BUFFER, b0); gl.bufferData(gl.ARRAY_BUFFER, va, gl.DYNAMIC_DRAW); bind(P1, 'a', b0, 4); vk.forEach((a, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, bk[i]); gl.bufferData(gl.ARRAY_BUFFER, a, gl.DYNAMIC_DRAW); }); bind(P1, 'u01', bk[0], 4); bind(P1, 'u23', bk[1], 4); bind(P1, 'u45', bk[2], 4); bind(P1, 'u67', bk[3], 4); bind(P1, 'e', be, 4);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bi); gl.drawElements(gl.TRIANGLES, D.tri.length, gl.UNSIGNED_SHORT, 0);
+      // ---- layer 3: the lips turn inward: a smooth, soft, shaded edge instead of a cut-out one
+      if (wide > 1.5) {
+        const Lp = [...D.up, ...D.lo.slice(1, 10).reverse()], M = Lp.length, SUB = 6, pt = [], R = [[-1.5, 0], [-.55, .8], [.1, .74], [1.3, .4], [3.2, .15], [6.5, 0]];
+        for (let i = 0; i < M; i++) { const a = g(Lp[(i + M - 1) % M]), b = g(Lp[i]), c = g(Lp[(i + 1) % M]), d = g(Lp[(i + 2) % M]); for (let q = 0; q < SUB; q++) { const t = q / SUB, h = k => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t); pt.push([h(0), h(1), (i + t) / M]); } }
+        const K = pt.length, nrm = pt.map((p, i) => { const a = pt[(i + K - 3) % K], b = pt[(i + 3) % K], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; }), side = Math.max(1, (c1[0] - c0[0]) / 2), o = [];
+        const vtx = (i, r) => { i %= K; const p = pt[i], n = nrm[i], low = p[2] > 10 / M, ce = 1 - Math.min(1, Math.abs(p[0] - cx) / side) ** 3; o.push(p[0] + n[0] * R[r][0], p[1] + n[1] * R[r][0], R[r][1] * sm(1.5, 10, wide) * (low ? .62 : 1) * (.6 + .4 * ce)); };
+        for (let r = 0; r < R.length - 1; r++) for (let i = 0; i < K; i++) { vtx(i, r); vtx(i + 1, r); vtx(i, r + 1); vtx(i + 1, r); vtx(i + 1, r + 1); vtx(i, r + 1); }
+        for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i); gl.useProgram(P3); gl.uniform4fv(P3.u('view'), view); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindBuffer(gl.ARRAY_BUFFER, bq); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(o), gl.DYNAMIC_DRAW); bind(P3, 'v', bq, 3); gl.drawArrays(gl.TRIANGLES, 0, o.length / 3); gl.disable(gl.BLEND);
+      }
     }
     // life: blinks, glances, breathing and slow head sway, plus small gestures picked for what she is doing (js/gestures.js)
-    let nb = 1400, bt = -1e9, glance = [0, 0], gt = 0, last = 0, mood = 'i', moodEnd = 0, ng = 1500, nm = 700, lastBeat = 0, wasStress = false; const L0 = { gx: 0, gy: 0, bl: 0 }, play = [], recent = [], G = LA.GESTURES || [];
+    const life = LA.Life(); let glance = [0, 0], gt = 0, last = 0, mood = 'i', moodEnd = 0, ng = 1500, nm = 700, lastBeat = 0, wasStress = false; const L0 = { gx: 0, gy: 0, bl: 0 }, play = [], recent = [], G = LA.GESTURES || [];
     const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     // the look she keeps while in a mood, and the first reaction when it begins
     const LOOK = { i: { smileL: .12, smileR: .12 }, l: { browL: .22, browR: .22, wideL: .3, wideR: .3, roll: .018, earL: .4, earR: .4, pitch: .12 }, h: { smileL: .6, smileR: .6, cheekL: .5, cheekR: .5, squintL: .3, squintR: .3, browL: .2, browR: .2 }, e: { browInL: .12, browInR: .12, browL: .2, browR: .2, smileL: .5, smileR: .5, cheekL: .3, cheekR: .3, roll: -.02 } }, look = {};
@@ -160,21 +174,18 @@
       beat() {}, // strong syllables: only the brows and a small nod, see prosody
       gesture(g, t) { start(typeof g === 'string' ? G.find(q => q.name === g) : g, t ?? last); },
       idle(t, talking) {
-        const dt = Math.min(60, t - last); last = t; if (moodEnd && t > moodEnd) { mood = 'i'; moodEnd = 0; } if (t > nb) { bt = t; nb = t + (talking ? 1300 + Math.random() * 2000 : 2200 + Math.random() * 2600); /* measured: about 26 blinks a minute while talking, 17 at rest */ } const e = t - bt, auto = e < 90 ? sm(0, 90, e) : e < 120 ? 1 : 1 - sm(120, 280, e);
+        const dt = Math.min(60, t - last); last = t; if (moodEnd && t > moodEnd) { mood = 'i'; moodEnd = 0; } 
         if (t > gt) { gt = t + 1200 + Math.random() * 2600; glance = Math.random() < .75 ? [0, 0] : [(Math.random() - .5) * .5, (Math.random() - .5) * .3]; } L0.gx += (glance[0] - L0.gx) * Math.min(1, dt / 45); L0.gy += (glance[1] - L0.gy) * Math.min(1, dt / 45);
-        // no small face movements by themselves: they made her skin crawl. At rest she only blinks, breathes and looks at you
+        // at rest only a trace of movement: big ones made her skin crawl, none at all looks dead
         zoom += (Math.max(zoomTo, 0) - zoom) * Math.min(1, dt / (zoomTo ? 160 : 230));
         for (const k in C) C[k] = 0;
         for (let i = play.length - 1; i >= 0; i--) { const u = (t - play[i].t) / play[i].g.ms; if (u >= 1) play.splice(i, 1); else if (u >= 0) LA.gestureAt(play[i].g, u, C); }
         for (const c in C) if (!/^(blink|yaw|roll|pitch)/.test(c)) C[c] *= 1.25;
         for (const c of ['smileL','smileR','cheekL','cheekR','squintL','squintR','browL','browR','browInL','browInR','wideL','wideR','roll','pitch','earL','earR']) { look[c] = (look[c] || 0) + ((LOOK[mood][c] || 0) - (look[c] || 0)) * Math.min(1, dt / 260); C[c] = c === 'roll' || c === 'pitch' ? C[c] + look[c] : C[c] + look[c] * Math.max(0, 1 - Math.abs(C[c]) * .8); }
-        const s = (p, a) => Math.sin(t / p + a), k = calm ? 0 : 1; C.yaw += .04 * s(3700, 0) * k; C.pitch += .03 * s(2900, 2) * k; C.roll += .003 * s(4700, 1) * k; C.breath += .5 + .4 * s(1250, 0);
-        C.browL += .5 * pro.brow; C.browR += .46 * pro.brow; C.pitch += .5 * pro.nod; talk += ((talking && !calm ? 1 : 0) - talk) * Math.min(1, dt / 350); // while she talks the whole head joins in; the skin does not
-        C.yaw += talk * (.16 * s(610, 0) + .10 * s(1430, 1)); C.roll += talk * .008 * s(970, 2); C.pitch += talk * .07 * s(520, 1); C.near += talk * .25;
-        C.gazeX += L0.gx; C.gazeY += L0.gy; C.blink = Math.max(auto, clamp(C.blink, 0, 1));
+        C.gazeX += L0.gx; C.gazeY += L0.gy; life.step(t, talking, pro, pose.open, C, calm, zoom); // js/life.js: blinks, breathing, the talking face, the head
         // the ears and neck go along with a big smile or a strong sound
         C.earL += .35 * C.smileL; C.earR += .35 * C.smileR; C.neckTense += .5 * clamp(pose.spread, 0, 1) * (pose.open > .05 ? 1 : 0);
-        for (const k2 in C) C[k2] = clamp(C[k2], k2 === 'breath' ? -1 : -1.3, k2 === 'breath' ? 2 : 1.3); C.roll = clamp(C.roll, -.07, .07); render();
+        for (const k2 in C) C[k2] = clamp(C[k2], k2 === 'breath' ? -1 : -1.3, k2 === 'breath' ? 2 : 1.3); C.roll = clamp(C.roll, -.07, .07); LA.lifeNow = C; render();
       } };
     return api;
   };

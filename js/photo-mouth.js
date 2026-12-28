@@ -1,12 +1,14 @@
 /* LIFELIKE SIDE VIEW: the pictures in faces/side bent by the same numbers as her face. Three layers: the head with an empty mouth, the tongue, and what stands in front of the tongue (teeth, roof, jaw). Made by tools/side.py. */
 (function () {
   const LA = window.LA, R0 = { jaw: .4, open: .5 }; // how far the mouth is open in the picture
-  const VS = `precision highp float;attribute vec2 p;uniform vec4 view;uniform vec4 a,b,c;varying vec2 uv;
+  const VS = `precision highp float;attribute vec2 p;uniform float still;uniform vec4 view,hd;uniform vec4 a,b,c;varying vec2 uv;varying float mb;
     // a = jaw, gap between the lips, lips forward, lips thick; b = soft roof, upper lip lift, lower lip in, throat lid; c = voice box, press
+    vec2 hm(vec2 q){vec2 d=q-vec2(330.,430.);float c=cos(hd.x),s=sin(hd.x);return vec2(330.+(d.x*c-d.y*s)*hd.w+hd.y,430.+d.x*s+d.y*c+hd.z);} // the whole head turns about the bottom of the neck
     float up(float x){return 212.7;}
     float lo(float x){return 226.1;}
     vec2 jaw(vec2 q){float r=(a.x-.4)*.15;vec2 d=q-vec2(330.,150.);vec2 t=vec2(d.x*cos(r)+d.y*sin(r),-d.x*sin(r)+d.y*cos(r));return t-d;}
-    void main(){vec2 q=p,D=vec2(0.);uv=vec2((p.x+10.)/410.,(p.y-10.)/410.);
+    void main(){vec2 q=p,D=vec2(0.);uv=vec2((p.x+10.)/410.,(p.y-10.)/410.);mb=p.x<125.&&p.y>212.&&p.y<227.?-6.*(1.-smoothstep(.1,.7,a.y/13.)):0.; if(p.y>212.&&p.y<226.)uv.y=mix((210.6-10.)/410.,uv.y,max(smoothstep(100.,104.,p.x),smoothstep(.02,.16,a.y/13.))); // lips shut: the squashed strip between them must stay sharp, or its colour smears out as a thin line
+      
       float back=1.-smoothstep(225.,300.,p.x),neck=1.-smoothstep(325.,405.,p.y);
       vec2 dj=jaw(p)*back*neck;D=dj*smoothstep(199.,225.,p.y);
       // lips
@@ -20,15 +22,22 @@
         // the chin rises a little when the lips press
         D.y-=c.y*3.*smoothstep(245.,268.,p.y)*(1.-smoothstep(280.,306.,p.y))*(1.-smoothstep(100.,125.,p.x));}
       // soft roof: up and back against the throat wall = nose shut; down = nose open
-      if(p.x>225.&&p.x<332.&&p.y>95.&&p.y<285.){float x=p.x,s=clamp((x-250.)/50.,0.,1.3),y0=x<250.?149.+max(0.,x-200.)*.22:160.+(x-250.)*.72;float w=smoothstep(y0-66.,y0-24.,p.y)*(1.-smoothstep(y0+6.,y0+62.,p.y))*(1.-smoothstep(306.,331.,x));
+      if(still<.5&&p.x>225.&&p.x<332.&&p.y>95.&&p.y<285.){float x=p.x,s=clamp((x-250.)/50.,0.,1.3),y0=x<250.?149.+max(0.,x-200.)*.22:160.+(x-250.)*.72;float w=smoothstep(y0-66.,y0-24.,p.y)*(1.-smoothstep(y0+6.,y0+62.,p.y))*(1.-smoothstep(306.,331.,x));
         D+=w*vec2(s*(b.x<.5?mix(9.,0.,b.x*2.):mix(0.,-3.,b.x*2.-1.)),(b.x-.15)*max(0.,x-250.)*.62);}
       // throat lid goes with the root of the tongue, voice box up and down
-      D.x+=b.w*smoothstep(262.,290.,p.x)*(1.-smoothstep(300.,318.,p.x))*smoothstep(262.,286.,p.y)*(1.-smoothstep(318.,345.,p.y));
-      D.y+=c.x*smoothstep(248.,272.,p.x)*(1.-smoothstep(312.,330.,p.x))*smoothstep(322.,350.,p.y);
-      q+=D;gl_Position=vec4((q.x-view.x)/view.z*2.-1.,1.-(q.y-view.y)/view.w*2.,0.,1.);}`;
-  const FS = `precision highp float;varying vec2 uv;uniform sampler2D t0,t1;uniform float front;void main(){vec3 c=texture2D(t0,uv).rgb;if(front<.5){gl_FragColor=vec4(c,1.);return;}float k=texture2D(t1,uv).r;gl_FragColor=vec4(c*k,k);}`;
+      if(still<.5){D.x+=b.w*smoothstep(262.,290.,p.x)*(1.-smoothstep(300.,318.,p.x))*smoothstep(262.,286.,p.y)*(1.-smoothstep(318.,345.,p.y));
+      D.y+=c.x*smoothstep(248.,272.,p.x)*(1.-smoothstep(312.,330.,p.x))*smoothstep(322.,350.,p.y);}
+      q=hm(q+D);gl_Position=vec4((q.x-view.x)/view.z*2.-1.,1.-(q.y-view.y)/view.w*2.,0.,1.);}`;
+  const FS = `precision highp float;varying vec2 uv;varying float mb;uniform sampler2D t0,t1;uniform float front;uniform vec4 lid;
+    // her eye and brow: the upper lid slides down over the eye and the lower one comes up a little; brow and forehead go up. lid = shut, lower lid up, brow, 0
+    vec2 eye(vec2 t){vec2 p=vec2(t.x*410.-10.,t.y*410.+10.);float bw=lid.z*5.*exp(-pow((p.x-152.)/34.,2.))*exp(-pow((p.y-(p.y<52.?52.:40.))/(p.y<52.?20.:9.),2.));p.y+=bw;
+      float m=smoothstep(119.,131.,p.x)*(1.-smoothstep(160.,169.,p.x));if(m>.001){float x=clamp((p.x-133.)/29.,0.,1.),U=81.1+7.4*x*x+.6*x,L=100.1-9.*pow(x,1.5);L-=lid.y*2.6*(1.-x);float b=lid.x*m,E=U+(L+.9-U)*b,H=15.;
+        if(p.y>U-H&&p.y<E)p.y=U-H+(p.y-(U-H))*H/(H+E-U);else if(p.y>=E&&p.y<L)p.y=L-(L-p.y)*(L-U)/max(L-E,.4);
+        else if(p.y>=L&&p.y<L+12.)p.y=p.y+lid.y*2.6*(1.-x)*m*(1.-(p.y-L)/12.);}
+      return vec2((p.x+10.)/410.,(p.y-10.)/410.);}
+    void main(){if(front>1.5){vec4 s;if(uv.y<.26){vec2 h=vec2(0.,.00028);s=.25*(texture2D(t0,eye(uv-1.5*h))+texture2D(t0,eye(uv-.5*h))+texture2D(t0,eye(uv+.5*h))+texture2D(t0,eye(uv+1.5*h)));if(lid.x+lid.y+abs(lid.z)<.01)s=texture2D(t0,uv);}else s=texture2D(t0,uv,mb);gl_FragColor=vec4(s.rgb*s.a,s.a);return;}vec3 c=texture2D(t0,uv,mb).rgb;if(front<.5){gl_FragColor=vec4(c,1.);return;}float k=texture2D(t1,uv,mb).r;gl_FragColor=vec4(c*k,k);}`;
   // tongue: s = along it, d = depth under the surface; press = how hard it is against the roof here
-  const VT = `precision highp float;attribute vec2 p,t;attribute vec4 e;uniform vec4 view;uniform vec2 shift;varying vec2 uv;varying vec4 k;void main(){uv=t;k=e;vec2 q=p+shift;gl_Position=vec4((q.x-view.x)/view.z*2.-1.,1.-(q.y-view.y)/view.w*2.,0.,1.);}`;
+  const VT = `precision highp float;attribute vec2 p,t;attribute vec4 e;uniform vec4 view,hd;uniform vec2 shift;varying vec2 uv;varying vec4 k;vec2 hm(vec2 q){vec2 d=q-vec2(330.,430.);float c=cos(hd.x),s=sin(hd.x);return vec2(330.+(d.x*c-d.y*s)*hd.w+hd.y,430.+d.x*s+d.y*c+hd.z);}void main(){uv=t;k=e;vec2 q=hm(p+shift);gl_Position=vec4((q.x-view.x)/view.z*2.-1.,1.-(q.y-view.y)/view.w*2.,0.,1.);}`;
   const FT = `precision highp float;varying vec2 uv;varying vec4 k;uniform sampler2D t0;uniform float mode;
     void main(){vec4 c=texture2D(t0,uv);if(mode>.5){float s=texture2D(t0,uv,4.).a;gl_FragColor=vec4(0.,0.,0.,s*.34);return;}
       float skin=1.-smoothstep(0.,.2,k.y);vec3 g=c.rgb;
@@ -47,16 +56,16 @@
     // the head: a net of small pieces, finer around the lips
     const line = (a, b, f0, f1, big, small) => { const o = []; for (let v = a; v < b;) { o.push(v); v += v >= f0 && v < f1 ? small : big; } o.push(b); return o; }, span = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / n);
     const X = line(-10, 400, 56, 126, 9, 2), pts = [], ix = []; // the rows follow the edges of the lips, so they part and meet exactly there
-    const rows = x => { const U = 212.7, L = 226.1; return [...span(10, 160, 16), ...span(160, U, 22), ...span(U, L, 6), ...span(L, 290, 26), ...span(290, 420, 14), 420]; }, NY = rows(0).length;
+    const rows = x => { const U = 212.7, L = 226.1; return [-40, ...span(10, 160, 16), ...span(160, U, 22), ...span(U, L, 6), ...span(L, 290, 26), ...span(290, 420, 14), 420, 460]; }, NY = rows(0).length;
     // far past the picture's left edge the plain background goes on
-    X.unshift(-420); { const R = X.map(rows); for (let j = 0; j < NY; j++) X.forEach((x, i) => pts.push(x, R[i][j])); } for (let j = 0; j < NY - 1; j++) for (let i = 0; i < X.length - 1; i++) { const a = j * X.length + i; ix.push(a, a + 1, a + X.length, a + 1, a + X.length + 1, a + X.length); }
+    X.unshift(-420); X.push(460); { const R = X.map(rows); for (let j = 0; j < NY; j++) X.forEach((x, i) => pts.push(x, R[i][j])); } for (let j = 0; j < NY - 1; j++) for (let i = 0; i < X.length - 1; i++) { const a = j * X.length + i; ix.push(a, a + 1, a + X.length, a + 1, a + X.length + 1, a + X.length); }
     const buf = (d, t = gl.ARRAY_BUFFER, u = gl.STATIC_DRAW) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, u); return b; };
     const HB = buf(new Float32Array(pts)), HI = buf(new Uint16Array(ix), gl.ELEMENT_ARRAY_BUFFER);
     const NU = 72, NV = 14, W = NU + 1, TB = gl.createBuffer(), ti = []; for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = j * W + i; ti.push(a, a + 1, a + W, a + 1, a + W + 1, a + W); } const TI = buf(new Uint16Array(ti), gl.ELEMENT_ARRAY_BUFFER), TV = new Float32Array(W * (NV + 1) * 8), FN = 14, FV = new Float32Array((FN + 1) * (FN + 1) * 8), fi = []; for (let j = 0; j < FN; j++) for (let i = 0; i < FN; i++) { const a = j * (FN + 1) + i; fi.push(a, a + 1, a + FN + 1, a + 1, a + FN + 2, a + FN + 1); } const FI = buf(new Uint16Array(fi), gl.ELEMENT_ARRAY_BUFFER), FB = gl.createBuffer();
     let rest = null, ready = 0, lost = false; const tex = {};
     const load = (n, u) => new Promise((ok, no) => { const i = new Image(); i.decoding = 'async'; i.onload = () => { const t = gl.createTexture(); tex[n] = t; gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, i); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); ok(); }; i.onerror = no; i.src = u; });
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; ready = 0; onready(false); });
-    Promise.all(['head', 'front', 'tongue'].map(n => load(n, 'faces/side/' + n + '.webp'))).then(() => { if (!lost) { ready = 1; onready(true); } }, () => { cv.remove(); });
+    Promise.all(['head', 'front', 'tongue', 'face'].map(n => load(n, 'faces/side/' + n + '.webp'))).then(() => { if (!lost) { ready = 1; onready(true); } }, () => { cv.remove(); });
     /* the outline of the tongue as two matched lines: the surface from the tip to the root, and what lies under each place */
     const along = (L, n) => { const d = [0]; for (let i = 1; i < L.length; i++) d.push(d[i-1] + Math.hypot(L[i][0] - L[i-1][0], L[i][1] - L[i-1][1])); const o = []; let k = 0; for (let i = 0; i <= n; i++) { const s = d[d.length-1] * i / n; while (k < L.length - 2 && d[k+1] < s) k++; const f = (s - d[k]) / (d[k+1] - d[k] || 1); o.push([L[k][0] + (L[k+1][0] - L[k][0]) * f, L[k][1] + (L[k+1][1] - L[k][1]) * f]); } return o; };
     const bez = (a, b, c, d, n) => Array.from({ length: n }, (_, i) => { const t = (i + 1) / n, u = 1 - t; return [0, 1].map(k => u*u*u*a[k] + 3*u*u*t*b[k] + 3*u*t*t*c[k] + t*t*t*d[k]); });
@@ -76,20 +85,22 @@
     let gl0 = 0;
     return { cv, net: s => grid(shape(s, {})), get ready() { return ready; }, set rest(s) { rest = grid(shape(s)); },
       draw(s, view, time) {
+        const hv = s.head || [0, 0, 0, 1], ld = s.lid || [0, 0, 0, 0];
         if (!ready || !rest) return; const r = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r); if (!w || !h) return; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } gl.viewport(0, 0, w, h);
         const p = s.p, gap = p.open * 34 * (1 - p.tuck) + 1.5 * p.tuck, back = p.spread * 4 + p.press * 5; gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
-        const head = front => { gl.useProgram(P); gl.uniform4fv(P.u('view'), view); gl.uniform4f(P.u('a'), p.jaw, gap, -p.round * 12 + back, 1 + p.round * .28 - p.press * .25 - p.spread * .12); gl.uniform4f(P.u('b'), p.velum, p.press * 1.5 - p.tuck * 5, p.tuck * 7, s.root); gl.uniform4f(P.u('c'), s.lar, p.press, 0, 0); gl.uniform1f(P.u('front'), front); gl.uniform1i(P.u('t0'), 0); gl.uniform1i(P.u('t1'), 1);
-          gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex.front); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex.head); for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i); gl.bindBuffer(gl.ARRAY_BUFFER, HB); const l = gl.getAttribLocation(P, 'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, HI); gl.drawElements(gl.TRIANGLES, ix.length, gl.UNSIGNED_SHORT, 0); };
+        const head = front => { gl.useProgram(P); gl.uniform4fv(P.u('view'), view); gl.uniform4f(P.u('a'), p.jaw, gap, -p.round * 6.5 + back, 1 + p.round * .28 - p.press * .25 - p.spread * .12); gl.uniform4f(P.u('b'), p.velum, p.press * 1.5 - p.tuck * 5, p.tuck * 7, s.root); gl.uniform4f(P.u('c'), s.lar, p.press, 0, 0); gl.uniform1f(P.u('front'), front); gl.uniform4fv(P.u('hd'), hv); gl.uniform4fv(P.u('lid'), ld); gl.uniform1f(P.u('still'), front > 1 ? 1 : 0); gl.uniform1i(P.u('t0'), 0); gl.uniform1i(P.u('t1'), 1);
+          gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex.front); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, front > 1 ? tex.face : tex.head); for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i); gl.bindBuffer(gl.ARRAY_BUFFER, HB); const l = gl.getAttribLocation(P, 'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, HI); gl.drawElements(gl.TRIANGLES, ix.length, gl.UNSIGNED_SHORT, 0); };
         gl.disable(gl.BLEND); head(0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         const live = {}, G = grid(shape(s, live)); gl0 = time / 1400 % 1; let mv = Math.min(1, s.speed || 0);
         for (let i = 0; i <= NU; i++) { const f = i / NU, q = G[i][1], pr = q[0] > 119 && q[0] < 300 ? Math.max(0, 1 - Math.max(0, q[1] - LA.velumY(q[0], p.velum)) / 5) : 0, z = Math.exp(-Math.pow((f - .3 - .1 * Math.sin(time / 900)) / .07, 2)) * (.35 + .65 * mv); for (let j = 0; j <= NV; j++) TV.set([G[i][j][0], G[i][j][1], ((rest[i][j][0] + 10) * 2048 / 410 - 620) / 1024, ((rest[i][j][1] - 10) * 2048 / 410 - 800) / 1024, f, Math.max(0, (j - 1) / (NV - 2)), pr, z], (j * W + i) * 8); }
         { // the fold: its front edge hangs from behind the tip, curved, down to just behind the lower teeth
           const u = live.und, e = s.e1, a = [u[0][0] * .35 + u[1][0] * .65, u[0][1] * .35 + u[1][1] * .65], f = [e[0] - 9, e[1] - 13], b = [u[3][0] + 8, u[3][1] - 6], g = [e[0] + 10, e[1] + 3], cv2 = (p, q, r, t) => [(1-t)*(1-t)*p[0] + 2*t*(1-t)*q[0] + t*t*r[0], (1-t)*(1-t)*p[1] + 2*t*(1-t)*q[1] + t*t*r[1]], mid = [(a[0] + f[0]) / 2 + 9, (a[1] + f[1]) / 2 + 3], mb = [(b[0] + g[0]) / 2, (b[1] + g[1]) / 2], ab = [u[2][0], u[2][1] - 4], fg = [e[0] - 1, e[1] - 4];
           for (let j = 0; j <= FN; j++) { const y = j / FN, l = cv2(a, mid, f, y), m = cv2(b, mb, g, y); for (let i = 0; i <= FN; i++) { const x = i / FN, h = 4 * x * (1 - x), t = [ab[0] - (a[0] + b[0]) / 2, ab[1] - (a[1] + b[1]) / 2], o = [fg[0] - (f[0] + g[0]) / 2, fg[1] - (f[1] + g[1]) / 2]; FV.set([l[0] + (m[0] - l[0]) * x + h * (t[0] * (1 - y) + o[0] * y), l[1] + (m[1] - l[1]) * x + h * (t[1] * (1 - y) + o[1] * y), 0, 0, x, y, 0, 0], (j * (FN + 1) + i) * 8); } }
-          gl.useProgram(U); gl.uniform4fv(U.u('view'), view); gl.uniform2f(U.u('shift'), 0, 0); for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i); gl.bindBuffer(gl.ARRAY_BUFFER, FB); gl.bufferData(gl.ARRAY_BUFFER, FV, gl.DYNAMIC_DRAW); [['p', 2, 0], ['e', 4, 16]].forEach(([n, k, o]) => { const l = gl.getAttribLocation(U, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, k, gl.FLOAT, false, 32, o); }); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, FI); gl.drawElements(gl.TRIANGLES, fi.length, gl.UNSIGNED_SHORT, 0); }
-        gl.useProgram(Q); gl.uniform4fv(Q.u('view'), view); gl.uniform1i(Q.u('t0'), 0); gl.bindTexture(gl.TEXTURE_2D, tex.tongue); for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i); gl.bindBuffer(gl.ARRAY_BUFFER, TB); gl.bufferData(gl.ARRAY_BUFFER, TV, gl.DYNAMIC_DRAW); [['p', 2, 0], ['t', 2, 8], ['e', 4, 16]].forEach(([n, k, o]) => { const l = gl.getAttribLocation(Q, n); if (l >= 0) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, k, gl.FLOAT, false, 32, o); } }); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, TI);
+          gl.useProgram(U); gl.uniform4fv(U.u('view'), view); gl.uniform4fv(U.u('hd'), hv); gl.uniform2f(U.u('shift'), 0, 0); for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i); gl.bindBuffer(gl.ARRAY_BUFFER, FB); gl.bufferData(gl.ARRAY_BUFFER, FV, gl.DYNAMIC_DRAW); [['p', 2, 0], ['e', 4, 16]].forEach(([n, k, o]) => { const l = gl.getAttribLocation(U, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, k, gl.FLOAT, false, 32, o); }); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, FI); gl.drawElements(gl.TRIANGLES, fi.length, gl.UNSIGNED_SHORT, 0); }
+        gl.useProgram(Q); gl.uniform4fv(Q.u('view'), view); gl.uniform4fv(Q.u('hd'), hv); gl.uniform1i(Q.u('t0'), 0); gl.bindTexture(gl.TEXTURE_2D, tex.tongue); for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i); gl.bindBuffer(gl.ARRAY_BUFFER, TB); gl.bufferData(gl.ARRAY_BUFFER, TV, gl.DYNAMIC_DRAW); [['p', 2, 0], ['t', 2, 8], ['e', 4, 16]].forEach(([n, k, o]) => { const l = gl.getAttribLocation(Q, n); if (l >= 0) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, k, gl.FLOAT, false, 32, o); } }); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, TI);
         gl.uniform1f(Q.u('mode'), 1); gl.uniform2f(Q.u('shift'), 3, 5); gl.drawElements(gl.TRIANGLES, ti.length, gl.UNSIGNED_SHORT, 0); gl.uniform1f(Q.u('mode'), 0); gl.uniform2f(Q.u('shift'), 0, 0); gl.drawElements(gl.TRIANGLES, ti.length, gl.UNSIGNED_SHORT, 0);
         head(1);
+        head(2); // her skin, with the opening in it: it lies still while the soft roof and the throat move under it
       } };
   };
 })();

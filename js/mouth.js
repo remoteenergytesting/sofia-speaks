@@ -57,13 +57,16 @@
       <path class="airB" fill="none" stroke="#cfe4ff" stroke-linecap="round" stroke-linejoin="round" stroke-width="9" opacity=".22" d=""/><path class="air" fill="none" stroke="#4da3ff" stroke-width="4" stroke-dasharray="3 9" stroke-linecap="round" stroke-linejoin="round" d=""/><path class="tip" fill="#4da3ff" d=""/><path class="hiss" fill="none" stroke="#9fd0ff" stroke-width="2.2" stroke-linecap="round" d=""/><path class="puffs" fill="none" stroke="#4da3ff" stroke-width="3.4" stroke-linecap="round" d=""/>
       <g class="voice"><path class="buzz" fill="none" stroke="#7b3ff2" stroke-width="3" stroke-linecap="round" d="M284 351 q5 -7 10 0 t10 0 t10 0"/></g>
       <g class="say" opacity="0" style="transition:opacity .15s" font-family="system-ui,sans-serif"><rect class="sayB" y="352" height="26" rx="13" fill="#1f2c3d" opacity=".88"/><text class="sayT" y="369.500" font-size="11.800" font-weight="700" fill="#fff" text-anchor="middle"></text></g>
-    </svg>`;
+    </g></svg>`.replace('<g class="say"', '</g><g class="say"').replace('</defs>', '</defs><g class="hd">').replace('</g></svg>', '</svg>');
     // the lifelike pictures lie under the drawing; once they are in, only the air, the glow and the short hint of the drawing stay on top
     let real = null, photo = LA.PhotoMouth ? LA.PhotoMouth(el, ok => { real = ok ? photo : null; el.classList.toggle('real', !!ok); if (LA.onmouth) LA.onmouth(); }) : null; if (photo) el.prepend(photo.cv);
     const q = s => el.querySelector(s), cache = {}, SKIP = new Set('.ulip .ulipM .llip .llipM .lipS .skin .skinC .cav .cavC .jawbone .marrow .lroot .ltooth .lpulp .lgum .floor .floorL .velum .velumL .tmuc .mfloor .fren .tongue .tongueC .ttop .pap .fib .fib2 .shine .epi .ghost .mLips .mChin .mFront .mBack .mDown .mTip .mSoft'.split(' ')), set = (s, d) => real && SKIP.has(s) ? 0 : (cache[s] || (cache[s] = [...el.querySelectorAll(s)])).forEach(e => e.setAttribute('d', d));
     const cue = LA.Cue(); let live = 0, near = 0, aim = [184, 200], airA = 0, airKey = '', glowA = 0, glowKey = '', hist = [], shutAt = -1e9, wasShut = false, larY = 0, folds = 0, lastT = 0, said = '', sp0 = null;
+    // the head and the eye: the same movement as in the front view (js/life.js). A nod turns the head about the neck; turning to the side only narrows it a hair
+    let hd = [0, 0, 0, 1], lid = [0, 0, 0, 0]; const life = () => { const C = LA.lifeNow; if (!C) return; const c = (x, a) => Math.max(-a, Math.min(a, x)); hd = [c(-.024 * C.pitch - .5 * C.roll, .034), c(2.2 * C.side - 2.4 * C.yaw, 5), c(1.2 * C.pitch - 1.3 * C.breath, 4), 1 - .008 * c(C.yaw, 1)];
+      lid = [Math.min(1, Math.max(C.blinkL, C.blink) + .25 * Math.max(0, C.squintL) + .15 * C.lidDroopL), Math.max(0, Math.min(1.2, C.squintL + .8 * C.lidTightL + .3 * C.cheekL)), c(C.browL + .6 * C.browInL + .6 * C.browMidL + .4 * C.browOutL - .4 * C.browDropL, 1.1), 0]; };
     function draw(p, info, time) {
-      const J = (x, y) => jr(x, y, p.jaw), pro = p.round * 19, gap = p.open * 34 * (1 - p.tuck);
+      const J = (x, y) => jr(x, y, p.jaw), pro = p.round * 11, gap = p.open * 34 * (1 - p.tuck);
       // lips: pushed out and thick when rounded, rolled in over the teeth when pressed, pulled back when spread
       const pr = p.press, back = p.spread * 4 + pr * 5, thick = 1 + p.round * .28 - pr * .38 - p.spread * .12, uy = 209 - p.tuck * 5 + pr * 1.5, ux = 98 - pro + back;
       const ly = p.tuck > .02 ? (uy + gap) * (1 - p.tuck) + 209 * p.tuck : uy + gap, lx = 100 - pro * .92 + back + p.tuck * 12 + p.jaw * 5;
@@ -111,7 +114,7 @@
       for (const [s0, th] of [[3, 12], [13, 17], [25, 22], [38, 28]]) { const d = dirAt(s0), k = at0(s0); und.push([k[0] - d[1] * th, Math.min(floorY - 3, k[1] + d[0] * th)]); }
       const d0 = dirAt(0), nose = [tip[0] - d0[0] * 7 - d0[1] * 2, tip[1] - d0[1] * 7 + d0[0] * 2], nose2 = [tip[0] - d0[0] * 7 - d0[1] * 11, tip[1] - d0[1] * 7 + d0[0] * 11], u3 = und[3], under = `Q${pt(und[2])} ${pt([(und[2][0]+und[1][0])/2, (und[2][1]+und[1][1])/2])} Q${pt(und[1])} ${pt([(und[0][0]+und[1][0])/2, (und[0][1]+und[1][1])/2])} Q${pt(und[0])} ${pt([(und[0][0]+nose2[0])/2, (und[0][1]+nose2[1])/2])}`;
       const body = `M${pt(tip)} L${line} C300 296 294 318 284 336 C262 334 236 316 ${pt(e2)} C${n(e2[0]-24)} ${n(e2[1]-8)} ${n(e1[0]+5)} ${n(e1[1]+15)} ${pt(e1)} C${n(e1[0])} ${n(e1[1]*.7+u3[1]*.3)} ${n(u3[0]+4)} ${n(u3[1]+1)} ${pt([(u3[0]+und[2][0])/2, (u3[1]+und[2][1])/2])} ${under} C${pt(nose2)} ${pt(nose)} ${pt(tip)}Z`;
-      const S = { p, top, und, nose, nose2, e1, e2, lar: larY, root: T[5][0] - 286, speed: 0 }; if (photo && info === 'rest') { photo.rest = S; return; }
+      const S = { head: hd, lid, p, top, und, nose, nose2, e1, e2, lar: larY, root: T[5][0] - 286, speed: 0 }; if (photo && info === 'rest') { photo.rest = S; return; }
       set('.tmuc', `M${pt(e1)} C${n(e1[0])} ${n(e1[1]*.7+u3[1]*.3)} ${n(u3[0]+4)} ${n(u3[1]+1)} ${pt([(u3[0]+und[2][0])/2, (u3[1]+und[2][1])/2])} ${under} C${pt(nose2)} ${pt(nose)} ${pt(tip)}`);
       // the floor of the mouth behind the lower teeth, with the small gland in it, and the thin fold that ties the tongue down
       const fa = J(136, 244), fb = J(146, 250), fc = J(166, 268), fd = J(150, 286), fe = J(141, 262); set('.mfloor', `M${pt(fa)} Q${pt(fb)} ${pt(e1)} L${pt(fc)} L${pt(fd)} L${pt(fe)}Z`);
@@ -143,11 +146,11 @@
       set('.touch', busy ? (lipsMeet ? `M${n(ux-7)} ${n((uy+ly)/2)} L${n(ux+5)} ${n((uy+ly)/2)}` : tongueMeets && tc.includes('L') ? tc : '') : '');
       const s = q('.spot'), on = nowP && nowP.spot, sp = on === 'lips' ? [ux - 1, uy + gap/2] : on === 'teeth' ? [110, 208] : on;
       { const key = String(on || ''); if (key !== glowKey) { glowKey = key; glowA = 0; } glowA += ((on ? 1 : 0) - glowA) * step; s.setAttribute('opacity', (glowA * (nowP && nowP.trill ? 1 - .8 * LA.flutter(time) : 1)).toFixed(2)); } // on a rolled r it blinks with every beat
-      // stopped on one sound: the view glides closer to the place that matters
-      { const Z = busy && info.still && sp ? 1 : 0; near += (Z - near) * Math.min(1, step * .35); if (sp) aim = [aim[0] + (sp[0] - aim[0]) * step * .5, aim[1] + (sp[1] - aim[1]) * step * .5]; const k = 1 - .3 * near, w = 336 * k, h = 318 * k, x = 16 + (Math.max(16, Math.min(352 - w, aim[0] - w * .5)) - 16) * near, y = 70 + (Math.max(70, Math.min(388 - h, aim[1] - h * .5)) - 70) * near; let V = [x, y, w, h];
+      // always the same regular view: it never moves closer, also not while a sound is held or the slider is dragged
+      { near = 0; if (sp) aim = [aim[0] + (sp[0] - aim[0]) * step * .5, aim[1] + (sp[1] - aim[1]) * step * .5]; const k = 1 - .3 * near, w = 336 * k, h = 318 * k, x = 16 + (Math.max(16, Math.min(352 - w, aim[0] - w * .5)) - 16) * near, y = 70 + (Math.max(70, Math.min(388 - h, aim[1] - h * .5)) - 70) * near; let V = [x, y, w, h];
         if (real) { // the whole window is filled: wider windows see more, but never past the picture's right or lower edge
           const A = el.clientWidth / Math.max(1, el.clientHeight) || 1; let H = Math.max(h, w / A), Wd = H * A; if (H > 404) { H = 404; Wd = H * A; } const cx = x + w / 2, cy = y + h / 2; V = [Math.min(398 - Wd, cx - Wd / 2), Math.max(12, Math.min(416 - H, cy - H / 2)), Wd, H];
-          S.speed = sp0 ? Math.min(1, Math.max(...T.map((a, i) => Math.hypot(a[0] - sp0[i][0], a[1] - sp0[i][1]))) / 4) : 0; sp0 = T; S.lar = larY; real.draw(S, V, time); if (LA.watchSide) LA.watchSide(real.net(S), S, V); }
+          q('.hd').setAttribute('transform', `translate(${n(330 + hd[1])} ${n(430 + hd[2])}) rotate(${(hd[0] * 180 / Math.PI).toFixed(3)}) translate(-330 -430)`); S.speed = sp0 ? Math.min(1, Math.max(...T.map((a, i) => Math.hypot(a[0] - sp0[i][0], a[1] - sp0[i][1]))) / 4) : 0; sp0 = T; S.lar = larY; real.draw(S, V, time); if (LA.watchSide) LA.watchSide(real.net(S), S, V); }
         q('svg').setAttribute('viewBox', V.map(n).join(' ')); const e = V[2] / 336; q('.say').setAttribute('transform', `translate(${n(V[0])} ${n(V[1])}) scale(${Math.min(k, e).toFixed(3)}) translate(-16 ${n(-388 + V[3] / Math.min(k, e))})`); }
       s.setAttribute('cx', sp ? n(sp[0]) : -99); s.setAttribute('cy', sp ? n(sp[1]) : -99);
       // air: from the voice box, over the tongue, out between the lips. It stops where the way is shut, and pops when that opens
@@ -166,8 +169,9 @@
       const txt = busy ? cue(info.id, time) : ''; q('.say').setAttribute('opacity', txt ? 1 : 0); if (txt && txt !== said) { said = txt; q('.sayT').textContent = txt; const w = Math.min(246, txt.length * 6.3 + 24); q('.sayB').setAttribute('x', 22); q('.sayB').setAttribute('width', n(w)); q('.sayT').setAttribute('x', n(22 + w / 2)); }
     }
     if (photo) draw(Object.assign(LA.pose('_'), { jaw: .4, open: .5, press: 0, velum: .15, tongue: LA.TONGUES.rest.map(q => q.slice()) }), 'rest', 0);
-    let last = [LA.pose('_'), null, 0]; const show = (...a) => { last = a; draw(...a); }; show(...last);
+    let last = [LA.pose('_'), null, 0], drawn = 0; const show = (...a) => { last = a; drawn = 1; draw(...a); }; show(...last);
     if (window.ResizeObserver) new ResizeObserver(() => { if (el.clientWidth) draw(last[0], last[1], performance.now()); }).observe(el); // another view or a turned phone: draw again at once, or the picture would be squeezed
-    return { set: show };
+    // called once for every picture on the screen: nothing new was said, but she goes on living
+    return { set: show, tick(now) { if (!drawn && real && el.clientWidth) draw(last[0], last[1], now); drawn = 0; life(); } };
   };
 })();

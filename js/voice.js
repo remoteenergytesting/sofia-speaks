@@ -4,9 +4,13 @@
   const load = () => { voices = S ? S.getVoices() : []; if (voices.length && LA.onvoices) LA.onvoices(); };
   if (S) { load(); S.addEventListener && S.addEventListener('voiceschanged', load); }
   const MALE = /\b(reed|rocko|eddy|grandpa|diego|jorge|juan|carlos|luca|cosimo|raul|pablo|alvaro|álvaro|david|mark|guy|fred|daniel|aaron|male)\b/i, NOVEL = /\b(grandma|flo|sandy|shelley|bells|bubbles|zarvox)\b/i;
-  const A = new Audio(), got = {}; let stopRec = null; A.preload = 'auto';
+  const A = new Audio(), got = {}; let stopRec = null, fading = null; A.preload = 'auto';
+  // stopping in the middle of a word: down in 30 ms instead of a cut, which clicks (an iPhone does not let a page set the volume: there it just stops)
+  const fadeOut = () => { if (A.paused) return; fading = new Promise(ok => { let k = 8; const down = () => { k--; A.volume = (k / 8) ** 2; if (k > 0 && A.volume < .99) return setTimeout(down, 4); setTimeout(() => { A.pause(); A.volume = 1; fading = null; ok(); }, k ? 0 : 8); }; down(); }); };
   // phones only let a page play sound after a touch: the first touch opens this one player for good
-  const open1 = () => { removeEventListener('pointerdown', open1, true); if (!A.src) { A.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; const p = A.play(); if (p) p.catch(() => {}); } }; addEventListener('pointerdown', open1, true);
+  const open1 = () => { removeEventListener('pointerdown', open1, true); if (!A.getAttribute('src')) { A.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; const p = A.play(); if (p) p.catch(() => {}); } }; addEventListener('pointerdown', open1, true);
+  // after a phone call or another app the player can stay silent: the next touch wakes it again
+  document.addEventListener('visibilitychange', () => { if (document.hidden && A.src) { if (!A.paused) A.pause(); A.removeAttribute('src'); addEventListener('pointerdown', open1, true); } });
   // her recordings as plain sound, for LA.stretch
   const SR = 32000, AC = window.OfflineAudioContext || window.webkitOfflineAudioContext, made = new Map(), pcm = new Map();
   const sound = file => { if (!pcm.has(file)) { if (pcm.size > 80) pcm.delete(pcm.keys().next().value); const p = fetch(file).then(a => { if (!a.ok) throw 0; return a.arrayBuffer(); }).then(b => new Promise((ok, no) => { const q = new AC(1, SR, SR).decodeAudioData(b, ok, no); if (q && q.catch) q.catch(no); })).then(b => b.getChannelData(0)); pcm.set(file, p); p.catch(() => pcm.delete(file)); } return pcm.get(file); };
@@ -43,10 +47,13 @@
     // "musica" typed without its accent: use the word she knows, if there is only one it can be
     fix(text, langId) { const R = (LA.recorded || {})[langId]; if (!R) return text; if (!V.bare) { V.bare = {}; for (const k in R) if (!k.includes(' ')) { const b = LA.strip(k); V.bare[b] = b in V.bare ? '' : k; } } return text.replace(/\p{L}+/gu, w => { const l = w.toLowerCase(), k = R[l] ? '' : V.bare[LA.strip(l)]; return !k || k.length !== w.length ? w : [...k].map((c, i) => w[i] === w[i].toLowerCase() ? c : c.toUpperCase()).join(''); }); },
     async sayRec(r, o) { // resolves like say(); o.start(true) at the moment sound begins, o.at(ms) keeps the mouth on the sound
-      const my = ++token; if (S) S.cancel(); const url = r.url || await (got[r.file] || r.file); if (my !== token) return { spoken: false, cancelled: true };
-      return new Promise(res => { let on = 0, done = 0; const fin = x => { if (done) return; done = 1; clearTimeout(wd); A.onplaying = A.onended = A.onerror = A.ontimeupdate = null; res(Object.assign({ cancelled: my !== token }, x)); }; stopRec = () => { A.pause(); fin({ spoken: !!on }); };
-        A.onplaying = () => { if (!on) { on = 1; o.start(true); } }; A.ontimeupdate = () => { if (on && !A.paused) o.at(A.currentTime * 1000); }; A.onended = () => { V.talked = performance.now(); fin({ spoken: true }); };
-        const bad = () => { if (!on) fin({ spoken: false, failed: true }); }; A.onerror = bad; const wd = setTimeout(() => { if (!on) { A.pause(); bad(); } }, 4000);
+      const my = ++token; if (S) S.cancel(); const url = r.url || await (got[r.file] || r.file); await fading; if (my !== token) return { spoken: false, cancelled: true };
+      return new Promise(res => { let on = 0, done = 0, again = 0; const fin = x => { if (done) return; done = 1; clearTimeout(wd); A.onplaying = A.onended = A.onerror = A.ontimeupdate = A.onpause = null; res(Object.assign({ cancelled: my !== token }, x)); }; stopRec = () => { fin({ spoken: !!on }); fadeOut(); };
+        // "playing" comes before anything is heard (up to half a second with wireless headphones), so the lips wait until the player's own clock moves
+        A.onplaying = () => { if (on) return; on = 1; const t0 = performance.now(), go = () => { if (done) return; const c = A.currentTime; if (c > 0 || performance.now() - t0 > 700) o.start(true, c * 1000); else setTimeout(go, 6); }; go(); };
+        A.onpause = () => { if (on && !A.ended && !(A.currentTime >= A.duration - .05)) { V.talked = performance.now(); fin({ spoken: true, cut: true }); } }; // a call came in
+        A.ontimeupdate = () => { if (on && !A.paused && A.currentTime > 0) o.at(A.currentTime * 1000); }; A.onended = () => { V.talked = performance.now(); fin({ spoken: true }); };
+        const bad = () => { if (on || done || my !== token) return; if (!again) { again = 1; A.load(); A.playbackRate = o.rate; const q = A.play(); if (q) q.catch(bad); return; } fin({ spoken: false, failed: true }); }; A.onerror = bad; const wd = setTimeout(() => { if (!on) { again = 1; A.pause(); bad(); } }, 4000);
         A.src = url; A.muted = V.muted; A.preservesPitch = A.webkitPreservesPitch = true; A.defaultPlaybackRate = A.playbackRate = o.rate; const q = A.play(); if (q) q.catch(bad); });
     },
     talked: -1e9, // when a voice last made sound
