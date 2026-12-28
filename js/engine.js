@@ -209,6 +209,10 @@
 
   // tongue surface as a smooth line that can touch but never pass through the roof
   LA.velumY = (x, v) => { const y = LA.palY(x); return x <= 250 ? y : y + v * (x - 250) * .62; };
+  // the roof seen in the lifelike side picture lies a little higher in front than the line above: how much, and the surface of the tongue carried up to it where it comes close
+  const RIDGE = [[118,0],[127,9],[133,10],[139,10],[145,8.5],[150,6.5],[155,3.5],[161,0]];
+  LA.roofLift = x => { for (let i = 1; i < RIDGE.length; i++) { const a = RIDGE[i-1], b = RIDGE[i]; if (x >= a[0] && x <= b[0]) return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return 0; };
+  LA.toRoof = (top, velum) => top.map(q => { const l = LA.roofLift(q[0]); return l ? [q[0], q[1] - l * (1 - LA.smooth(2, 18, q[1] - LA.velumY(q[0], velum || 0)))] : q; });
   LA.tongueTop = function (pts, velum) {
     const out = [], n = pts.length;
     for (let i = 0; i < n - 1; i++) {

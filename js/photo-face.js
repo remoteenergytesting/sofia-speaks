@@ -39,7 +39,7 @@
       if(kind>1.5){vec2 d=(q-gaze.xy);float f=1.-smoothstep(9.,30.,length(d*vec2(1.,1.25)));vec4 c=texture2D(tex,(q-gaze.zw*f)/1024.);gl_FragColor=vec4(c.rgb,1.);return;}
       float sh=mix(.42,1.,smoothstep(-1.,9.,q.y-top))*(1.-.62*smoothstep(.45,1.05,abs(x)));
       if(kind<.5){float r=smoothstep(0.,1.,length(vec2(x,(q.y-mix(top,bot,.35))/max(bot-top,14.)*1.5)));gl_FragColor=vec4(mix(vec3(.05,.018,.018),vec3(.19,.075,.07),r)*mix(.8,1.,sh),1.);return;}
-      vec4 c=texture2D(tex,uv);vec3 g=c.rgb*sh*dim*mix(vec3(1.16,.9,.82),vec3(1.),smoothstep(.2,.95,sh));if(lift>.0){float v=clamp((uv.y-.48)/.5,0.,1.);g=mix(g,g*vec3(1.06,.86,.86)+vec3(.05,.0,.0)*(1.-v),lift*.6);}
+      vec4 c=texture2D(tex,uv);vec3 g=c.rgb/max(c.a,.004)*sh*dim*mix(vec3(1.16,.9,.82),vec3(1.),smoothstep(.2,.95,sh));if(lift>.0){float v=clamp((uv.y-.48)/.5,0.,1.);g=mix(g,g*vec3(1.06,.86,.86)+vec3(.05,.0,.0)*(1.-v),lift*.6);}
       gl_FragColor=vec4(g,1.)*c.a*fade;}`;
 
   LA.PhotoFace = function (el) {
@@ -47,9 +47,17 @@
     const cv = document.createElement('canvas'); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Sofia, your guide'); cv.style.cssText = 'width:100%;height:100%;display:block';
     const gl = cv.getContext('webgl', { antialias: true, depth: true, alpha: false, preserveDrawingBuffer: !!LA.keepPixels }); if (!gl) return null;
     const prog = (v, f) => { const p = gl.createProgram(); [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].forEach(([t, s]) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(x)); gl.attachShader(p, x); }); gl.linkProgram(p); p.u = n => p[n] ?? (p[n] = gl.getUniformLocation(p, n)); return p; };
-    const P3 = prog(`attribute vec3 v;uniform vec4 view;varying float a;void main(){a=v.z;gl_Position=vec4((v.x-view.x)/view.z*2.-1.,1.-(v.y-view.y)/view.w*2.,0.,1.);}`, `precision mediump float;varying float a;void main(){gl_FragColor=vec4(vec3(.15,.045,.045)*a,a);}`), P1 = prog(VS, FS), P2 = prog(VI, FI), LT = LA.FrontTongue(gl, prog), n = D.n, nf = D.nf, KEYS = D.keys, [X0, Y0, SW, SH, NC, NR] = D.sheet;
+    const P3 = prog(`attribute vec3 v;uniform vec4 view;varying float a;void main(){a=v.z;gl_Position=vec4((v.x-view.x)/view.z*2.-1.,1.-(v.y-view.y)/view.w*2.,0.,1.);}`, `precision mediump float;varying float a;void main(){gl_FragColor=vec4(vec3(.15,.045,.045)*a,a);}`), P1 = prog(VS, FS), P2 = prog(VI, FI), P4 = prog(`attribute vec4 a;attribute float s;uniform vec4 view;varying vec2 t;varying float k;void main(){t=a.zw;k=s;gl_Position=vec4((a.x-view.x)/view.z*2.-1.,1.-(a.y-view.y)/view.w*2.,0.,1.);}`, `precision mediump float;varying vec2 t;varying float k;uniform sampler2D tex;void main(){vec3 c=texture2D(tex,t).rgb;float l=dot(c,vec3(.3,.59,.11)),a=(1.-smoothstep(.13,.47,l))*k;gl_FragColor=vec4(min(c,vec3(.2,.13,.11))*a,a);}`), LT = LA.FrontTongue(gl, prog), n = D.n, nf = D.nf, KEYS = D.keys, [X0, Y0, SW, SH, NC, NR] = D.sheet;
+    // shut eyes: only the upper lid takes the shut-eye picture; the lower lid keeps its own skin. The lashes hang on the edge of the upper lid (see layer 4)
+    const LID = [[133, 173, 157, 158, 159, 160, 161, 246, 33, 130], [362, 398, 384, 385, 386, 387, 388, 466, 263, 359]], LIDS = new Set([].concat(...LID.map(l => l.slice(1, 8)))), WING = new Set([113, 226, 130, 247, 342, 446, 359, 467]);
+    const LOW = new Set([7, 163, 144, 145, 153, 154, 155, 25, 110, 24, 23, 22, 26, 112, 31, 228, 229, 230, 231, 232, 233, 249, 390, 373, 374, 380, 381, 382, 255, 339, 254, 253, 252, 256, 341, 261, 448, 449, 450, 451, 452, 453]);
+    for (let t = 0; t < D.tri.length; t += 3) { const T = D.tri.slice(t, t + 3), w = T.find(i => i === 113 || i === 226 || i === 342 || i === 446); if (w !== undefined) for (const i of T) if (i < D.nf && !LOW.has(i) && !D.bmask[i] && Math.abs(D.pos[i*2] - 517) > Math.abs(D.pos[w*2] - 517)) WING.add(i); } // the skin just outside takes part too: that is where the tips of the open lashes lie
     const pos = new Float32Array(D.pos), z = new Float32Array(D.z); const Z0 = Math.max(...z.subarray(nf));
-    const cur = new Float32Array(n * 2), va = new Float32Array(n * 4), vk = [0,1,2,3].map(() => new Float32Array(n * 4)), ve = new Float32Array(n * 4);
+    const cur = new Float32Array(n * 2), va = new Float32Array((n + 60) * 4), vk = [0,1,2,3].map(() => new Float32Array((n + 60) * 4)), ve = new Float32Array((n + 60) * 4);
+    // the edge of the lips: each of its 20 straight pieces gets three more points on a true curve, so the open mouth has no corners
+    const EDGE20 = [...D.up, ...D.lo.slice(1, 10).reverse()], tri = [], cut = []; for (let t = 0; t < D.tri.length; t += 3) { const T = D.tri.slice(t, t + 3), e = [0, 1, 2].map(q => { const a = EDGE20.indexOf(T[q]), b = EDGE20.indexOf(T[(q + 1) % 3]); return a >= 0 && b >= 0 && ((a + 1) % 20 === b || (b + 1) % 20 === a) ? q : -1; }).filter(q => q >= 0);
+      if (e.length !== 1) { tri.push(...T); continue; } const a = T[e[0]], b = T[(e[0] + 1) % 3], c = T[(e[0] + 2) % 3], fw = (EDGE20.indexOf(a) + 1) % 20 === EDGE20.indexOf(b), k = fw ? EDGE20.indexOf(a) : EDGE20.indexOf(b); if (cut[k]) { tri.push(...T); continue; } cut[k] = 1; const x = [0, 1, 2].map(q => n + k * 3 + q), l = fw ? [a, ...x, b] : [a, ...x.reverse(), b]; for (let q = 0; q < 4; q++) tri.push(l[q], l[q + 1], c); }
+    const rim = (A, w, o, curve) => { for (let k = 0; k < 20; k++) if (cut[k]) { const a = EDGE20[(k + 19) % 20], b = EDGE20[k], c = EDGE20[(k + 1) % 20], d = EDGE20[(k + 2) % 20]; for (let q = 0; q < 3; q++) { const t = (q + 1) / 4, i = n + k * 3 + q; for (let e = 0; e < w; e++) { const B = A[b*w+e], C2 = A[c*w+e]; A[i*w+e] = curve && e < 2 ? .5 * (2 * B + (C2 - A[a*w+e]) * t + (2 * A[a*w+e] - 5 * B + 4 * C2 - A[d*w+e]) * t * t + (3 * B - A[a*w+e] - 3 * C2 + A[d*w+e]) * t * t * t) : B + (C2 - B) * t; } } } };
     const cell = KEYS.map((k, i) => [i % NC, Math.floor(i / NC)]), KP = KEYS.map(k => D.key[k]);
     // where the points go for each picture. KP says where they are in the picture; KG is the place we move them to. For f the lower lip really goes up and in under the edge of
     // the top teeth and the mouth is not wide; for l, n, t, d the jaw is only half open, as in real speech
@@ -61,14 +69,14 @@
       D.up.forEach(i => { f[i*2+1] = O[i*2+1]; }); }
     // only the lips take their look from the key pictures; her skin keeps one steady picture and just moves, so its light and shade never flicker
     const RIM = [61,146,91,181,84,17,314,405,321,375,291,409,270,269,267,0,37,39,40,185], lipNear = i => { let d = 1e9; for (let j = 0; j < RIM.length; j++) { const a = RIM[j], b = RIM[(j + 1) % RIM.length], ax = pos[a*2], ay = pos[a*2+1], ex = pos[b*2] - ax, ey = pos[b*2+1] - ay, t = clamp(((pos[i*2] - ax) * ex + (pos[i*2+1] - ay) * ey) / (ex * ex + ey * ey), 0, 1); d = Math.min(d, Math.hypot(pos[i*2] - ax - ex * t, pos[i*2+1] - ay - ey * t)); } const cy = (pos[1] + pos[35]) / 2, inside = Math.abs(pos[i*2+1] - cy) < 14 && Math.abs(pos[i*2] - pos[0]) < 40; return inside ? 1 : 1 - sm(5, 34, d); };
-    for (let i = 0; i < n; i++) { va[i*4+2] = pos[i*2] / 1024; va[i*4+3] = pos[i*2+1] / 1024; ve[i*4] = D.mask[i] * (.12 + .88 * lipNear(i)); ve[i*4+1] = D.bmask[i]; if (i < nf) { ve[i*4+2] = (D.blinkUV[i*2] - D.blink[0]) / D.blink[2]; ve[i*4+3] = (D.blinkUV[i*2+1] - D.blink[1]) / D.blink[3]; } }
+    for (let i = 0; i < n; i++) { va[i*4+2] = pos[i*2] / 1024; va[i*4+3] = pos[i*2+1] / 1024; ve[i*4] = D.mask[i] * (.12 + .88 * lipNear(i)); ve[i*4+1] = LOW.has(i) ? 0 : WING.has(i) ? 1 : D.bmask[i]; if (i < nf) { ve[i*4+2] = (D.blinkUV[i*2] - D.blink[0]) / D.blink[2]; ve[i*4+3] = (D.blinkUV[i*2+1] - D.blink[1]) / D.blink[3]; } }
     // brows: how strongly each point follows the left / right brow control
     const BR = [[70,63,105,66,107,55,65,52,53,46],[300,293,334,296,336,285,295,282,283,276]], brow = BR.map(s => { const o = new Float32Array(n); for (let i = 0; i < nf; i++) { let d = 1e9; s.forEach(j => d = Math.min(d, Math.hypot(pos[i*2] - pos[j*2], (pos[i*2+1] - pos[j*2+1]) * (pos[i*2+1] > pos[j*2+1] ? 2.4 : .75)))); o[i] = 1 - sm(4, 52, d); } return o; });
     const isEye = new Uint8Array(n); D.eyes.flat().forEach(i => isEye[i] = 1);
     // how much each point belongs to the head (1), the neck (between), the body (0)
     const head = new Float32Array(n), body = new Float32Array(n); for (let i = 0; i < n; i++) { const x = pos[i*2], y = pos[i*2+1], bg = sm(330, 480, Math.abs(x - 512) + Math.max(0, y - 500) * .1); head[i] = (1 - sm(640, 880, y)) * (1 - bg); body[i] = sm(700, 860, y); }
     const B = () => gl.createBuffer(), b0 = B(), bs = B(), bk = vk.map(B), be = B(), bi = B(), bq = B();
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bi); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(D.tri), gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, be); gl.bufferData(gl.ARRAY_BUFFER, ve, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bi); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, (rim(ve, 4), new Uint16Array(tri)), gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, be); gl.bufferData(gl.ARRAY_BUFFER, ve, gl.STATIC_DRAW);
     let ready = 0; const tex = {};
     { // the pore texture: small soft dimples, no two rows alike, seamless
       const N = 256, h = new Float32Array(N * N), q = new Float32Array(N * N), px = new Uint8Array(N * N * 4); let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
@@ -85,7 +93,7 @@
     // each control's patch, worked out once: for every point it touches, how far it moves and how it shades
     const FD = Object.entries(LA.FACE_FIELDS).map(([name, ps]) => { const L = []; for (let i = 0; i < n; i++) { let x = 0, y = 0, s = 0; const px = pos[i*2], py = pos[i*2+1]; for (const [cx, cy, rx, ry, mx, my, gr, sd] of ps) { const f = 1 - sm(.1, 1, Math.hypot((px - cx) / rx, (py - cy) / ry)); if (f > 0) { x += f * (mx + (px - cx) * gr); y += f * (my + (py - cy) * gr); s += f * sd; } } if (x || y || s) L.push(i, x, y, s); } return { name, L: new Float32Array(L), lip: LA.MOUTH_CONTROLS.has(name) }; });
     let SF = {}, pro = { brow: 0, nod: 0 }, zoom = 0, zoomTo = 0, talk = 0; // what the sounds ask of the rest of the face, the beat, the camera
-    const off = new Float32Array(n * 3), shade = new Float32Array(n);
+    const off = new Float32Array(n * 3), shade = new Float32Array(n + 60);
     let pose = LA.pose('_');
     const bind = (p, name, buf, size) => { const l = gl.getAttribLocation(p, name); if (l < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 0, 0); };
     let out = {};
@@ -107,7 +115,7 @@
         let x = pos[i*2], y = pos[i*2+1]; const m = D.mask[i];
         if (i < nf) {
           if (m > 0) for (const j of idx) { x += (KG[j][i*2] - pos[i*2]) * all[j] * m; y += (KG[j][i*2+1] - pos[i*2+1]) * all[j] * m; }
-          const bm = D.bmask[i]; if (bm > 0) { const bk1 = pos[i*2] < 517 ? bkL : bkR; if (bk1 > 0) { x += D.blinkOff[i*2] * bm * bk1; y += D.blinkOff[i*2+1] * bm * bk1; } }
+          const bm = D.bmask[i]; if (bm > 0) { const bk1 = pos[i*2] < 517 ? bkL : bkR; if (bk1 > 0) { x += D.blinkOff[i*2] * bm * bk1; y += D.blinkOff[i*2+1] * bm * bk1 + (LIDS.has(i) ? 1 * bk1 * bk1 * bk1 : 0); } }
           if (!isEye[i]) y -= C.browL * brow[0][i] * 11 + C.browR * brow[1][i] * 11;
         }
         x += off[i*3]; y += off[i*3+1]; shade[i] = off[i*3+2];
@@ -115,7 +123,7 @@
         for (let j = 0; j < idx.length; j++) { const k = skin[idx[j]], px = i < nf ? KP[k][i*2] : pos[i*2], py = i < nf ? KP[k][i*2+1] : pos[i*2+1], a = vk[j >> 1], o = i*4 + (j & 1) * 2; a[o] = (clamp((px - X0) / SW, .002, .998) + cell[k][0]) / NC; a[o+1] = (clamp((py - Y0) / SH, .002, .998) + cell[k][1]) / NR; }
       }
       // lips that almost touch really meet: a hair-thin opening left anywhere along the lips let the light wall shine through as a white line
-      let wide = 0; for (let k = 1; k < 10; k++) { const a = D.up[k], b = D.lo[k], d = cur[b*2+1] - cur[a*2+1]; if (d < 14) { const m = (cur[a*2+1] + cur[b*2+1]) / 2, h = d <= 0 ? 0 : d * sm(1, 14, d) / 2; cur[a*2+1] = m - h; cur[b*2+1] = m + h; va[a*4+1] = m - h; va[b*4+1] = m + h; } wide = Math.max(wide, cur[b*2+1] - cur[a*2+1]); }
+      let wide = 0; for (let k = 1; k < 10; k++) { const a = D.up[k], b = D.lo[k], d = cur[b*2+1] - cur[a*2+1]; if (d < 14) { const m = (cur[a*2+1] + cur[b*2+1]) / 2, h = d <= 0 ? 0 : d * sm(1, 14, d) / 2, one = 1 - sm(.5, 7, d), mx = (cur[a*2] + cur[b*2]) / 2; cur[a*2] += (mx - cur[a*2]) * one; cur[b*2] += (mx - cur[b*2]) * one; va[a*4] = cur[a*2]; va[b*4] = cur[b*2]; cur[a*2+1] = m - h; cur[b*2+1] = m + h; va[a*4+1] = m - h; va[b*4+1] = m + h; } wide = Math.max(wide, cur[b*2+1] - cur[a*2+1]); }
       const jawY = pose.jaw, g = i => [cur[i*2], cur[i*2+1]], c0 = g(D.up[0]), c1 = g(D.up[10]), tU = g(13), tL = g(14), cx = (c0[0] + c1[0]) / 2, gap = tL[1] - tU[1];
       // ---- layer 1: eyes and the inside of the mouth
       gl.useProgram(P2); gl.uniform4fv(P2.u('view'), view); gl.uniform1i(P2.u('tex'), 0); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -143,17 +151,25 @@
         quad(box(sx + sk[0], sy + sk[1] + lowJ + sink, sw, sh), box(0, sh / TH, 1, sh / TH), 1, tex.inside); gl.uniform1f(P2.u('fade'), 1);
         if (between) tongue(); gl.uniform1f(P2.u('dim'), slit * Math.max(.45, dark) * (1 - .85 * sm(.3, .9, w.oo))); quad(box(sx + sk[0], sy + sk[1], sw, sh), box(0, 0, 1, sh / TH), 1, tex.inside);
       }
+      rim(va, 4, 0, true); vk.forEach(a => rim(a, 4)); rim(shade, 1);
       // ---- layer 2: skin, with holes for eyes and mouth
-      gl.disable(gl.BLEND); gl.useProgram(P1); gl.uniform4fv(P1.u('view'), view); gl.uniform1f(P1.u('lod'), 0); gl.uniform4fv(P1.u('w0'), cw.subarray(0, 4)); gl.uniform4fv(P1.u('w1'), cw.subarray(4)); gl.uniform2f(P1.u('bw'), sm(.05, .7, bkL), sm(.05, .7, bkR)); gl.bindBuffer(gl.ARRAY_BUFFER, bs); gl.bufferData(gl.ARRAY_BUFFER, shade, gl.DYNAMIC_DRAW); bind(P1, 's', bs, 1);
+      gl.disable(gl.BLEND); gl.useProgram(P1); gl.uniform4fv(P1.u('view'), view); gl.uniform1f(P1.u('lod'), 0); gl.uniform4fv(P1.u('w0'), cw.subarray(0, 4)); gl.uniform4fv(P1.u('w1'), cw.subarray(4)); gl.uniform2f(P1.u('bw'), sm(.04, .36, bkL), sm(.04, .36, bkR)); gl.bindBuffer(gl.ARRAY_BUFFER, bs); gl.bufferData(gl.ARRAY_BUFFER, shade, gl.DYNAMIC_DRAW); bind(P1, 's', bs, 1);
       const px1 = cv.width / view[2]; gl.uniform1f(P1.u('pores'), 1); gl.uniform1f(P1.u('det'), sm(1.5, 3, px1)); gl.uniform1f(P1.u('sb'), Math.log2(Math.max(1, px1)) + 1.35); ['base', 'mouths', 'blink', 'grain'].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[t]); gl.uniform1i(P1.u(t), i); });
       gl.bindBuffer(gl.ARRAY_BUFFER, b0); gl.bufferData(gl.ARRAY_BUFFER, va, gl.DYNAMIC_DRAW); bind(P1, 'a', b0, 4); vk.forEach((a, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, bk[i]); gl.bufferData(gl.ARRAY_BUFFER, a, gl.DYNAMIC_DRAW); }); bind(P1, 'u01', bk[0], 4); bind(P1, 'u23', bk[1], 4); bind(P1, 'u45', bk[2], 4); bind(P1, 'u67', bk[3], 4); bind(P1, 'e', be, 4);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bi); gl.drawElements(gl.TRIANGLES, D.tri.length, gl.UNSIGNED_SHORT, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bi); gl.drawElements(gl.TRIANGLES, tri.length, gl.UNSIGNED_SHORT, 0);
+      // ---- layer 4: the lashes of the upper lid. They ride down on its edge; first seen end-on and short, then longer, until they lie on the cheek side of the shut eye
+      LID.forEach((L, k) => { const b = k ? bkR : bkL; if (b < .16) return; const len = .22 + .78 * sm(.25, 1, b), show = sm(.16, .4, b), H = [-5, -2, 5, 11, 17, 23], o = [], sgn = k ? 1 : -1, N = L.length;
+        const P = []; for (let i = 0; i < N - 1; i++) for (let q = 0; q < 4; q++) { const t = q / 4, a = L[Math.max(0, i - 1)], b1 = L[i], c = L[i + 1], d = L[Math.min(N - 1, i + 2)], h = A => [0, 1].map(e => .5 * (2 * A[b1*2+e] + (A[c*2+e] - A[a*2+e]) * t + (2 * A[a*2+e] - 5 * A[b1*2+e] + 4 * A[c*2+e] - A[d*2+e]) * t * t + (3 * A[b1*2+e] - A[a*2+e] - 3 * A[c*2+e] + A[d*2+e]) * t * t * t)); P.push([h(cur), h(D.blinkUV), (i + t) / (N - 1)]); }
+        const vx = (i, r) => { const [p, u, f] = P[i], h = H[r], lean = sgn * .22 * f; o.push(p[0] + h * lean * len, p[1] + h * (h > 0 ? len : 1), (u[0] + h * lean - D.blink[0]) / D.blink[2], (u[1] + h - D.blink[1]) / D.blink[3], show * [0, 1, 1, .95, .7, 0][r] * sm(0, .2, f) * (1 - sm(.8, 1, f))); };
+        for (let r = 0; r < H.length - 1; r++) for (let i = 0; i < P.length - 1; i++) { vx(i, r); vx(i + 1, r); vx(i, r + 1); vx(i + 1, r); vx(i + 1, r + 1); vx(i, r + 1); }
+        for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i); gl.useProgram(P4); gl.uniform4fv(P4.u('view'), view); gl.uniform1i(P4.u('tex'), 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex.blink); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.bindBuffer(gl.ARRAY_BUFFER, bq); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(o), gl.DYNAMIC_DRAW); [['a', 4, 0], ['s', 1, 16]].forEach(([nm, c, of]) => { const l = gl.getAttribLocation(P4, nm); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, c, gl.FLOAT, false, 20, of); }); gl.drawArrays(gl.TRIANGLES, 0, o.length / 5); for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i); gl.disable(gl.BLEND); });
       // ---- layer 3: the lips turn inward: a smooth, soft, shaded edge instead of a cut-out one
       if (wide > 1.5) {
-        const Lp = [...D.up, ...D.lo.slice(1, 10).reverse()], M = Lp.length, SUB = 6, pt = [], R = [[-1.5, 0], [-.55, .8], [.1, .74], [1.3, .4], [3.2, .15], [6.5, 0]];
+        const Lp = [...D.up, ...D.lo.slice(1, 10).reverse()], M = Lp.length, SUB = 6, pt = [], R = [[-2.6, 0], [-1, .34], [.2, .56], [1.8, .36], [4.2, .14], [8, 0]];
         for (let i = 0; i < M; i++) { const a = g(Lp[(i + M - 1) % M]), b = g(Lp[i]), c = g(Lp[(i + 1) % M]), d = g(Lp[(i + 2) % M]); for (let q = 0; q < SUB; q++) { const t = q / SUB, h = k => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t); pt.push([h(0), h(1), (i + t) / M]); } }
         const K = pt.length, nrm = pt.map((p, i) => { const a = pt[(i + K - 3) % K], b = pt[(i + 3) % K], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; }), side = Math.max(1, (c1[0] - c0[0]) / 2), o = [];
-        const vtx = (i, r) => { i %= K; const p = pt[i], n = nrm[i], low = p[2] > 10 / M, ce = 1 - Math.min(1, Math.abs(p[0] - cx) / side) ** 3; o.push(p[0] + n[0] * R[r][0], p[1] + n[1] * R[r][0], R[r][1] * sm(1.5, 10, wide) * (low ? .62 : 1) * (.6 + .4 * ce)); };
+        const vtx = (i, r) => { i %= K; const p = pt[i], n = nrm[i], low = p[2] > 10 / M, ce = 1 - Math.min(1, Math.abs(p[0] - cx) / side) ** 3; o.push(p[0] + n[0] * R[r][0], p[1] + n[1] * R[r][0], R[r][1] * sm(1.5, 10, wide) * (low ? .5 : 1) * (.6 + .4 * ce)); };
         for (let r = 0; r < R.length - 1; r++) for (let i = 0; i < K; i++) { vtx(i, r); vtx(i + 1, r); vtx(i, r + 1); vtx(i + 1, r); vtx(i + 1, r + 1); vtx(i, r + 1); }
         for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i); gl.useProgram(P3); gl.uniform4fv(P3.u('view'), view); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindBuffer(gl.ARRAY_BUFFER, bq); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(o), gl.DYNAMIC_DRAW); bind(P3, 'v', bq, 3); gl.drawArrays(gl.TRIANGLES, 0, o.length / 3); gl.disable(gl.BLEND);
       }
