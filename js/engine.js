@@ -131,7 +131,7 @@
       const nx = S[i+1] && LA.PHONES[S[i+1].p];
       // but a raised tongue has to be seen first, so on those the lips wait
       const wait = Math.max(P.tl, P.rr, P.th);
-      if (P.type === 'cons' && !P.tuck && nx && nx.type !== 'cons') { A.round = Math.max(A.round, nx.round * (wait ? 0 : .6)); A.spread *= 1 - nx.round; if (!P.press && !P.round && !wait) A.jaw += (nx.jaw - A.jaw) * .25; }
+      if (P.type === 'cons' && !P.tuck && nx && nx.type !== 'cons') { A.round = Math.max(A.round, nx.round * (wait ? 0 : P.press > .9 ? .4 : .6)); A.spread *= 1 - nx.round; if (!P.press && !P.round && !wait) A.jaw += (nx.jaw - A.jaw) * .25; }
       if (FREE.test(s.p) && nx && nx.type !== 'cons') { A.open += (nx.open - A.open) * .4; A.spread += (nx.spread - A.spread) * .6; A.jaw += (nx.jaw - A.jaw) * .2; }
       // clear speech: strong vowels open, spread and round more than weak ones
       if (P.type === 'vowel') { const k = s.x && s.x.stress ? 1.1 : .94; A.open = Math.min(1, A.open * k); A.jaw = Math.min(1, A.jaw * (k > 1 ? 1.2 : .95)); A.spread = Math.min(1, A.spread * k); A.round = Math.min(1, A.round * k); }
@@ -162,7 +162,7 @@
     for (const c of KEYS) C[c] = raw.map(p => p[c]);
     for (let i = 0; i < n; i++) { const z = Math.max(0, C.press[i] - .82) / .18; if (z > 0) { C.press[i] += .35 * z; C.open[i] -= .22 * z; } const q = Math.max(0, C.tuck[i] - .85) / .15; if (q > 0) C.tuck[i] += .2 * q; }
     // rounding is prepared up to 150 ms ahead, wherever lips and tongue tip are free (Lo 2023, Noiray 2011)
-    const R = C.round.slice(); for (let i = 0; i < n; i++) { const p = raw[i], free = 1 - Math.min(1, Math.max(p.press, p.tuck, p.tl, p.rr, p.th, p.spread * 1.6)); if (free > 0) { let m = R[i]; for (let j = 1; j <= 37 && i + j < n; j++) m = Math.max(m, R[i + j] * (1 - j / 38)); C.round[i] = R[i] + (m - R[i]) * free * .75; } }
+    const R = C.round.slice(); for (let i = 0; i < n; i++) { const p = raw[i], free = 1 - Math.min(1, Math.max(p.tuck, p.tl, p.rr, p.th, p.spread * 1.6)); /* also on shut lips: they push out more and more toward the o or u, then pop open */ if (free > 0) { let m = R[i]; for (let j = 1; j <= 37 && i + j < n; j++) m = Math.max(m, R[i + j] * (1 - (p.press > .5 ? (j / 38) ** 3 : j / 38))); C.round[i] = R[i] + (m - R[i]) * free * (p.press > .5 ? 1 : .75); } }
     // f: the lower lip is on its way to the teeth long before the hiss is heard (lips lead by about 190 ms between vowels: Chandrasekaran et al. 2009)
     const TK = C.tuck.slice(); for (let i = 0; i < n; i++) { const free = 1 - Math.min(1, Math.max(raw[i].press, raw[i].tl, raw[i].rr * .6, raw[i].th)); if (free > 0) for (let j = 1; j <= 32 && i + j < n; j++) { const v = TK[i + j] * (1 - LA.smooth(0, 33, j)) * .8 * free; if (v > C.tuck[i]) C.tuck[i] = v; } }
     // the soft roof opens early for m and n
