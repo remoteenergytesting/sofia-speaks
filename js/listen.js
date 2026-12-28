@@ -65,4 +65,30 @@
       m.start(); return { stop() { if (m.state !== 'inactive') m.stop(); return done; } };
     }
   };
+  /* Inside the iPhone app: Apple's own listening, through the app (iphone/App/Ear.swift), because the browser's is unreliable there. */
+  const H = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.ear;
+  if (H) {
+    let now = null, shut = null, g = 0;
+    window.earSays = (k, x) => now && now[k] && now[k](x);
+    const N = LA.listen, say = t => H.postMessage(t);
+    LA.listen = {
+      supported: true, selfEnds: false, get tail() { return shut; }, idleOpen: false, browser: 'the iPhone', company: 'Apple', canRecord: N.canRecord, record: N.record,
+      async local() { return 'unavailable'; }, async install() { return false; },
+      stop() { g++; now && now.done('tap'); }, cancel() { g++; now && now.done('tap'); },
+      async hear(lang, o = {}) {
+        const me = ++g, V = LA.voice; if (V && V.stop) V.stop(); if (shut) await shut; if (me !== g) return { alts: [], error: 'no-speech', stopped: true, message: 'Stopped.' };
+        return new Promise(res => {
+          let last = [], quiet, t, told = false, free; shut = new Promise(z => free = z); const mine = shut, gone = () => { clearTimeout(t); if (now === me2) now = null; if (shut === mine) shut = null; free(); };
+          const tell = (why, message) => { if (told) return; told = true; clearTimeout(quiet); clearTimeout(t); t = setTimeout(gone, 3000);
+            if (last.length && why !== 'tap') res({ alts: last }); else res({ alts: [], error: message ? 'not-allowed' : 'no-speech', stopped: why === 'tap', message: message || ERR['no-speech'] }); };
+          const me2 = now = {
+            open() { o.open && o.open(); clearTimeout(t); t = setTimeout(() => me2.done('time'), Math.max(8000, o.max || 12000)); },
+            words(x) { if (told || !x.length) return; last = x; o.live && o.live(x[0]); clearTimeout(quiet); quiet = setTimeout(() => me2.done('heard'), o.enough && o.enough(x[0]) ? 150 : 1500); },
+            end() { tell('end'); gone(); }, fail(x) { tell('fail', x[0]); gone(); },
+            done(why) { if (told) return; tell(why); say('off'); } };
+          t = setTimeout(() => me2.done('time'), 60000); say('on ' + lang);   // the clock starts when the microphone is really open
+        });
+      }
+    };
+  }
 })();

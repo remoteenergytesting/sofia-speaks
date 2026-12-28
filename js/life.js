@@ -36,12 +36,16 @@
       two('lidTight', .3 * b); two('crow', .12 * b); two('browDrop', .1 * b); add('gazeY', .22 * b); // the whole eye takes part in a blink
       // a strong word: brows, forehead, lids and cheeks together
       if (pro.brow > .12 && was <= .12) { let e; do e = Math.floor(rnd() * EXPR.length); while (e === expr && EXPR.length > 1); expr = e; lead = 1 + rnd() * .4; } was = pro.brow;
-      const aim = EXPR[expr], B = calm ? 0 : pro.brow * lead * (.35 + .65 * T); for (const k in cur) if (!(k in aim)) cur[k] = spring(k, 0, dt); for (const k in aim) cur[k] = spring(k, aim[k] * B, dt); for (const k in cur) if (Math.abs(cur[k]) > .002) add(k, cur[k]);
+      const aim = EXPR[expr], B = calm ? 0 : pro.brow * lead * 1.25 * (.35 + .65 * T); for (const k in cur) if (!(k in aim)) cur[k] = spring(k, 0, dt); for (const k in aim) cur[k] = spring(k, aim[k] * B, dt); for (const k in cur) if (Math.abs(cur[k]) > .002) add(k, cur[k]);
       // between the strong words the face keeps living while she talks; at rest only a trace of it is left
       const q = (.1 + .9 * T) * (calm ? 0 : 1);
       two('browIn', .2 * q * D(1500, 1), .2 * q * D(1500, 1.2)); two('browOut', .2 * q * D(1900, 2), .18 * q * D(1900, 2.3)); add('frown', .1 * T * Math.max(0, D(2300, 3))); add('forehead', .22 * T * Math.max(0, D(1700, 1)));
       two('squint', .2 * q * D(1650, 4) + .05 * T); two('lidTight', .2 * q * D(1200, 5)); two('underEye', .3 * T * Math.abs(D(1300, 5))); two('cheek', .16 * T * D(1400, 6)); two('crow', .22 * T * Math.max(0, D(1650, 4))); two('temple', .25 * T * D(1100, 7)); two('sneer', .05 * T * D(1700, 8));
       two('smile', .045 * (1 - T) * D(4100, 9)); two('lidDroop', .1 * (1 - T) * Math.max(0, D(5200, 10)));
+      // the whole face works while she talks: it scrunches (eyes narrow, crinkles, cheeks up) and opens (brows and forehead up) by turns, more on strong and open sounds. The two never pull at full strength together
+      const eff = spring('eff', talking && !calm ? cl(.3 + .7 * open + .55 * pro.brow, 0, 1.15) : 0, dt, .012), turn = .5 + .5 * D(1250, 31), scr = eff * (.2 + .8 * turn), lift = eff * (1 - .85 * turn);
+      if (eff > .004) { two('squint', .85 * scr); two('lidTight', .6 * scr); two('crow', 1.15 * scr); two('underEye', .85 * scr); two('cheek', .95 * scr); two('nasolabial', .26 * scr); two('browDown', .5 * scr); two('browDrop', .3 * scr); add('frown', .3 * scr); add('noseWrinkle', .16 * scr);
+        two('browIn', .8 * lift); two('browMid', .7 * lift); two('browOut', .5 * lift); add('forehead', 1.1 * lift); add('scalp', .5 * lift); two('lidUp', .5 * lift); two('wide', .22 * lift); }
       // breathing: slow, in a little quicker than out, always there. Chest, shoulders, nostrils and a breath of head movement
       const ph = t / 4900 % 1, br0 = ph < .4 ? .5 - .5 * Math.cos(Math.PI * ph / .4) : .5 + .5 * Math.cos(Math.PI * (ph - .4) / .6), breath = calm ? .4 : br0 * (1 - .35 * T);
       add('breath', 1.5 * breath); add('shoulders', .42 * breath); two('flare', .34 * breath); add('neckTense', .22 * breath); add('throatLow', .3 * breath); add('pitch', -.17 * breath); add('near', .14 * breath); api.breath = breath;

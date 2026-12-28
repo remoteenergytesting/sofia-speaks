@@ -214,6 +214,7 @@
     document.documentElement.style.setProperty('--mainH', room + 'px'); document.documentElement.style.setProperty('--foot', foot.offsetHeight + 'px'); // the sounds panel lies over the lines under the buttons and the lower keys, so the picture keeps its size
     const have = room, F = $('first'); $('pop').style.minHeight = open === 'moves' ? Math.max(120, H - $('how').getBoundingClientRect().top + 1) + 'px' : ''; F.style.setProperty('--room', have + 'px');
     for (const k of ['', 'c1', 'c2', 'c3']) { F.className = k; b.style.height = 'auto'; b.style.height = Math.min(b.scrollHeight + 3, st.edit ? Math.max(76, room * .4) : 120) + 'px'; if (F.offsetHeight <= have + 1) break; } /* a long line gets smaller letters until all of it fits */ const g = $('stage'); g.classList.toggle('side', g.clientWidth > g.clientHeight * 1.15); }); }
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(document.querySelector('footer')); // the bottom bar grows a moment after the start on an iPhone
   addEventListener('resize', fit); if (window.visualViewport) visualViewport.addEventListener('resize', fit);
 
   /* everything that is not the picture opens on top, and nothing needs scrolling: the meaning, the sounds, the score */

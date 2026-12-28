@@ -1,19 +1,19 @@
 /* LIFELIKE SIDE VIEW: the pictures in faces/side bent by the same numbers as her face. Three layers: the head with an empty mouth, the tongue, and what stands in front of the tongue (teeth, roof, jaw). Made by tools/side.py. */
 (function () {
   const LA = window.LA, R0 = { jaw: .4, open: .5 }; // how far the mouth is open in the picture
-  const VS = `precision highp float;attribute vec2 p;uniform float still;uniform vec4 view,hd;uniform vec4 a,b,c;varying vec2 uv;varying float mb;
+  const VS = `precision highp float;attribute vec2 p;uniform float still;uniform vec4 view,hd;uniform vec4 a,b,c;varying vec2 uv;varying float mb,shutv,flat0;
     // a = jaw, gap between the lips, lips forward, lips thick; b = soft roof, upper lip lift, lower lip in, throat lid; c = voice box, press
     vec2 hm(vec2 q){vec2 d=q-vec2(330.,430.);float c=cos(hd.x),s=sin(hd.x);return vec2(330.+(d.x*c-d.y*s)*hd.w+hd.y,430.+d.x*s+d.y*c+hd.z);} // the whole head turns about the bottom of the neck
     float up(float x){return 212.7;}
     float lo(float x){return 226.1;}
     vec2 jaw(vec2 q){float r=(a.x-.4)*.15;vec2 d=q-vec2(330.,150.);vec2 t=vec2(d.x*cos(r)+d.y*sin(r),-d.x*sin(r)+d.y*cos(r));return t-d;}
-    void main(){vec2 q=p,D=vec2(0.);uv=vec2((p.x+10.)/410.,(p.y-10.)/410.);mb=p.x<125.&&p.y>212.&&p.y<227.?-6.*(1.-smoothstep(.1,.7,a.y/13.)):0.; if(p.y>212.&&p.y<226.)uv.y=mix((210.6-10.)/410.,uv.y,max(smoothstep(100.,104.,p.x),smoothstep(.02,.16,a.y/13.))); // lips shut: the squashed strip between them must stay sharp, or its colour smears out as a thin line
+    void main(){flat0=a.y<1.2&&p.x<114.?1.:0.;shutv=1.-smoothstep(.4,5.,a.y);vec2 q=p,D=vec2(0.);uv=vec2((p.x+10.)/410.,(p.y-10.)/410.);mb=p.x<125.&&p.y>212.&&p.y<227.?-6.*(1.-smoothstep(.1,.7,a.y/13.)):0.; if(flat0<.5&&p.y>212.&&p.y<226.)uv.y=mix((210.6-10.)/410.,uv.y,max(smoothstep(100.,104.,p.x),smoothstep(.02,.16,a.y/13.))); // lips shut: the squashed strip between them must stay sharp, or its colour smears out as a thin line
       
       float back=1.-smoothstep(225.,300.,p.x),neck=1.-smoothstep(325.,405.,p.y);
       vec2 dj=jaw(p)*back*neck;D=dj*smoothstep(199.,225.,p.y);
       // lips
-      if(p.x<120.&&p.y>165.&&p.y<310.){float U=up(p.x),L=lo(p.x),g=a.y/13.,ex=0.,inU=1.-smoothstep(103.,110.,p.x),inL=1.-smoothstep(108.,117.,p.x),far=smoothstep(20.,62.,p.x);
-        float shut=0.,sep=max(0.,mix(shut,L-U,g)),dU=b.y+ex*.3,dL=U+dU+sep-L;vec2 jl=jaw(vec2(p.x,L))*back;
+      if(p.x<128.&&p.y>165.&&p.y<310.){float U=up(p.x),L=lo(p.x),g=a.y/13.*smoothstep(1.2,2.6,a.y)-.03*(1.-smoothstep(1.2,2.6,a.y)),ex=0.,inU=1.-smoothstep(113.,124.,p.x),inL=1.-smoothstep(114.,127.,p.x),far=smoothstep(20.,62.,p.x);
+        float shut=0.,sep=mix(shut,L-U,g),dU=b.y+ex*.3,dL=U+dU+sep-L;vec2 jl=jaw(vec2(p.x,L))*back;
         float wu=smoothstep(U-32.,U-5.,p.y),wl=1.-smoothstep(L+5.,L+50.,p.y),red;
         vec2 A=vec2(a.z,dU),B=vec2(a.z*.92+b.z,dL);
         if(p.y<=U+.02){red=smoothstep(0.,7.,U-p.y)*(1.-smoothstep(9.,34.,U-p.y));vec2 m=A*wu;m.y-=red*(a.w-1.)*15.;m.x-=red*max(0.,a.w-1.)*9.;D=m*inU*far;}
@@ -21,6 +21,8 @@
         else{float t=(p.y-U)/max(L-U,.1);vec2 plain=dj*smoothstep(199.,225.,p.y);D=mix(plain,mix(A*inU,mix(jl,vec2(B.x+jl.x,B.y),inL),t),max(inU,inL*t)*far);}
         // the chin rises a little when the lips press
         D.y-=c.y*3.*smoothstep(245.,268.,p.y)*(1.-smoothstep(280.,306.,p.y))*(1.-smoothstep(100.,125.,p.x));}
+      // the line between the lips is not ruler-straight: it rises a little toward the front, for both lips alike, so they always fit each other
+      {float w=smoothstep(160.,206.,p.y)*(1.-smoothstep(234.,286.,p.y)),t=clamp((106.-p.x)/26.,0.,1.);D.y-=w*(1.9*t*t*(3.-2.*t)-.5*exp(-pow((p.x-95.)/7.,2.)));}
       // soft roof: up and back against the throat wall = nose shut; down = nose open
       if(still<.5&&p.x>225.&&p.x<332.&&p.y>95.&&p.y<285.){float x=p.x,s=clamp((x-250.)/50.,0.,1.3),y0=x<250.?149.+max(0.,x-200.)*.22:160.+(x-250.)*.72;float w=smoothstep(y0-66.,y0-24.,p.y)*(1.-smoothstep(y0+6.,y0+62.,p.y))*(1.-smoothstep(306.,331.,x));
         D+=w*vec2(s*(b.x<.5?mix(9.,0.,b.x*2.):mix(0.,-3.,b.x*2.-1.)),(b.x-.15)*max(0.,x-250.)*.62);}
@@ -28,15 +30,23 @@
       if(still<.5){D.x+=b.w*smoothstep(262.,290.,p.x)*(1.-smoothstep(300.,318.,p.x))*smoothstep(262.,286.,p.y)*(1.-smoothstep(318.,345.,p.y));
       D.y+=c.x*smoothstep(248.,272.,p.x)*(1.-smoothstep(312.,330.,p.x))*smoothstep(322.,350.,p.y);}
       q=hm(q+D);gl_Position=vec4((q.x-view.x)/view.z*2.-1.,1.-(q.y-view.y)/view.w*2.,0.,1.);}`;
-  const FS = `precision highp float;varying vec2 uv;varying float mb;uniform sampler2D t0,t1;uniform float front;uniform vec4 lid;
+  const FS = `precision highp float;varying vec2 uv;varying float mb,shutv,flat0;uniform sampler2D t0,t1;uniform float front;uniform vec4 lid;
     // her eye and brow: the upper lid slides down over the eye and the lower one comes up a little; brow and forehead go up. lid = shut, lower lid up, brow, 0
     vec2 eye(vec2 t){vec2 p=vec2(t.x*410.-10.,t.y*410.+10.);float bw=lid.z*5.*exp(-pow((p.x-152.)/34.,2.))*exp(-pow((p.y-(p.y<52.?52.:40.))/(p.y<52.?20.:9.),2.));p.y+=bw;
       float m=smoothstep(119.,131.,p.x)*(1.-smoothstep(160.,169.,p.x));if(m>.001){float x=clamp((p.x-133.)/29.,0.,1.),U=81.1+7.4*x*x+.6*x,L=100.1-9.*pow(x,1.5);L-=lid.y*2.6*(1.-x);float b=lid.x*m,E=U+(L+.9-U)*b,H=15.;
         if(p.y>U-H&&p.y<E)p.y=U-H+(p.y-(U-H))*H/(H+E-U);else if(p.y>=E&&p.y<L)p.y=L-(L-p.y)*(L-U)/max(L-E,.4);
         else if(p.y>=L&&p.y<L+12.)p.y=p.y+lid.y*2.6*(1.-x)*m*(1.-(p.y-L)/12.);}
+      p.y+=lid.w*3.6*exp(-pow((p.x-152.)/30.,2.))*exp(-pow((p.y-115.)/9.5,2.)); // the cheek lifts
       return vec2((p.x+10.)/410.,(p.y-10.)/410.);}
-    void main(){if(front>1.5){vec2 h=vec2(0.,.00028);vec4 s=texture2D(t0,uv,mb),e=.25*(texture2D(t0,eye(uv-1.5*h))+texture2D(t0,eye(uv-.5*h))+texture2D(t0,eye(uv+.5*h))+texture2D(t0,eye(uv+1.5*h))); // read before choosing: a picture read inside a per-pixel "if" leaves a thin stray line along its edge
-      if(uv.y<.26&&lid.x+lid.y+abs(lid.z)>=.01)s=e;gl_FragColor=vec4(s.rgb*s.a,s.a);return;}vec3 c=texture2D(t0,uv,mb).rgb;if(front<.5){gl_FragColor=vec4(c,1.);return;}float k=texture2D(t1,uv,mb).r;gl_FragColor=vec4(c*k,k);}`;
+    // crinkles at the outer corner of the eye, a fold under it, lines on the forehead
+    float fold(){float x=uv.x*410.-10.,y=uv.y*410.+10.,s=0.;vec2 d=vec2(x-165.,y-92.);float l=length(d),a=atan(d.y,d.x);if(d.x>0.)s+=lid.w*.3*smoothstep(2.,5.,l)*(1.-smoothstep(9.,19.,l))*pow(.5+.5*cos(a*8.5),6.)*smoothstep(1.25,.8,abs(a));
+      float u=(x-147.)/17.;s+=lid.w*.16*exp(-pow((y-(105.5-2.*u*u))/1.5,2.))*exp(-u*u*u*u);s+=max(0.,lid.z)*.1*pow(.5+.5*cos((y-.05*(x-140.))*.9),5.)*smoothstep(14.,20.,y)*(1.-smoothstep(33.,41.,y))*smoothstep(112.,124.,x)*(1.-smoothstep(170.,205.,x));return 1.-s;}
+    // where shut lips lie on each other: a soft shadow just under and just over the line, only on her lips, never on the wall behind her
+    vec3 meet(vec3 c){float y=uv.y*410.+10.,x=uv.x*410.-10.;if(x>124.||y<204.||y>240.)return c;float k=y>219.?.42*exp(-max(0.,y-226.1)/2.1):.3*exp(-max(0.,212.7-y)/1.5);
+      return c*(1.-k*(.25+.75*shutv)*(1.-smoothstep(.74,.86,dot(c,vec3(.3,.59,.11))))*(1.-smoothstep(112.,124.,x))*vec3(.82,1.,.96));}
+    void main(){float sy=uv.y*410.+10.;if(flat0>.5&&sy>213.&&sy<225.8)discard; // shut lips overlap by a hair: nothing of the space between them is drawn
+      if(front>1.5){vec2 h=vec2(0.,.00028);vec4 s=texture2D(t0,uv,mb),e=.25*(texture2D(t0,eye(uv-1.5*h))+texture2D(t0,eye(uv-.5*h))+texture2D(t0,eye(uv+.5*h))+texture2D(t0,eye(uv+1.5*h))); // read before choosing: a picture read inside a per-pixel "if" leaves a thin stray line along its edge
+      if(uv.y<.32&&lid.x+lid.y+abs(lid.z)+lid.w>=.01){s=e;s.rgb*=fold();}gl_FragColor=vec4(meet(s.rgb)*s.a,s.a);return;}vec3 c=meet(texture2D(t0,uv,mb).rgb);if(front<.5){gl_FragColor=vec4(c,1.);return;}float k=texture2D(t1,uv,mb).r;gl_FragColor=vec4(c*k,k);}`;
   // tongue: s = along it, d = depth under the surface; press = how hard it is against the roof here
   const VT = `precision highp float;attribute vec2 p,t;attribute vec4 e;uniform vec4 view,hd;uniform vec2 shift;varying vec2 uv;varying vec4 k;vec2 hm(vec2 q){vec2 d=q-vec2(330.,430.);float c=cos(hd.x),s=sin(hd.x);return vec2(330.+(d.x*c-d.y*s)*hd.w+hd.y,430.+d.x*s+d.y*c+hd.z);}void main(){uv=t;k=e;vec2 q=hm(p+shift);gl_Position=vec4((q.x-view.x)/view.z*2.-1.,1.-(q.y-view.y)/view.w*2.,0.,1.);}`;
   const FT = `precision highp float;varying vec2 uv;varying vec4 k;uniform sampler2D t0;uniform float mode;
@@ -88,10 +98,10 @@
       draw(s, view, time) {
         const hv = s.head || [0, 0, 0, 1], ld = s.lid || [0, 0, 0, 0];
         if (!ready || !rest) return; const r = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r); if (!w || !h) return; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } gl.viewport(0, 0, w, h);
-        const p = s.p, gap = p.open * 34 * (1 - p.tuck) + 1.5 * p.tuck, back = p.spread * 4 + p.press * 5; gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+        const p = s.p, gap = p.open * 34 * (1 - p.tuck) + 2 * p.tuck, back = p.spread * 4 + p.press * 5; gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
         const head = front => { gl.useProgram(P); gl.uniform4fv(P.u('view'), view); gl.uniform4f(P.u('a'), p.jaw, gap, -p.round * 6.5 + back, 1 + p.round * .28 - p.press * .25 - p.spread * .12); gl.uniform4f(P.u('b'), p.velum, p.press * 1.5 - p.tuck * 5, p.tuck * 7, s.root); gl.uniform4f(P.u('c'), s.lar, p.press, 0, 0); gl.uniform1f(P.u('front'), front); gl.uniform4fv(P.u('hd'), hv); gl.uniform4fv(P.u('lid'), ld); gl.uniform1f(P.u('still'), front > 1 ? 1 : 0); gl.uniform1i(P.u('t0'), 0); gl.uniform1i(P.u('t1'), 1);
           gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex.front); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, front > 1 ? tex.face : tex.head); for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i); gl.bindBuffer(gl.ARRAY_BUFFER, HB); const l = gl.getAttribLocation(P, 'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, HI); gl.drawElements(gl.TRIANGLES, ix.length, gl.UNSIGNED_SHORT, 0); };
-        gl.disable(gl.BLEND); head(0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.clearColor(.44, .26, .25, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.BLEND); head(0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         const live = {}, G = grid(shape(s, live)); gl0 = time / 1400 % 1; let mv = Math.min(1, s.speed || 0);
         for (let i = 0; i <= NU; i++) { const f = i / NU, q = G[i][1], pr = q[0] > 119 && q[0] < 300 ? Math.max(0, 1 - Math.max(0, q[1] - LA.velumY(q[0], p.velum)) / 5) : 0, z = Math.exp(-Math.pow((f - .3 - .1 * Math.sin(time / 900)) / .07, 2)) * (.35 + .65 * mv); for (let j = 0; j <= NV; j++) TV.set([G[i][j][0], G[i][j][1], ((rest[i][j][0] + 10) * 2048 / 410 - 620) / 1024, ((rest[i][j][1] - 10) * 2048 / 410 - 800) / 1024, f, Math.max(0, (j - 1) / (NV - 2)), pr, z], (j * W + i) * 8); }
         { // the fold: its front edge hangs from behind the tip, curved, down to just behind the lower teeth

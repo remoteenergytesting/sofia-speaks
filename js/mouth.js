@@ -64,7 +64,7 @@
     const cue = LA.Cue(); let live = 0, near = 0, aim = [184, 200], airA = 0, airKey = '', glowA = 0, glowKey = '', hist = [], shutAt = -1e9, wasShut = false, larY = 0, folds = 0, lastT = 0, said = '', sp0 = null;
     // the head and the eye: the same movement as in the front view (js/life.js). A nod turns the head about the neck; turning to the side only narrows it a hair
     let hd = [0, 0, 0, 1], lid = [0, 0, 0, 0]; const life = () => { const C = LA.lifeNow; if (!C) return; const c = (x, a) => Math.max(-a, Math.min(a, x)); hd = [c(-.024 * C.pitch - .5 * C.roll, .034), c(2.2 * C.side - 2.4 * C.yaw, 5), c(1.2 * C.pitch - 1.3 * C.breath, 4), 1 - .008 * c(C.yaw, 1)];
-      lid = [Math.min(1, Math.max(C.blinkL, C.blink) + .25 * Math.max(0, C.squintL) + .15 * C.lidDroopL), Math.max(0, Math.min(1.2, C.squintL + .8 * C.lidTightL + .3 * C.cheekL)), c(C.browL + .6 * C.browInL + .6 * C.browMidL + .4 * C.browOutL - .4 * C.browDropL, 1.1), 0]; };
+      lid = [Math.min(1, Math.max(C.blinkL, C.blink) + .25 * Math.max(0, C.squintL) + .15 * C.lidDroopL), Math.max(0, Math.min(1.2, C.squintL + .8 * C.lidTightL + .3 * C.cheekL)), c(C.browL + .6 * C.browInL + .6 * C.browMidL + .4 * C.browOutL - .4 * C.browDropL - .5 * C.frown, 1.1), Math.max(0, Math.min(1.2, .6 * C.crowL + .7 * C.cheekL + .3 * C.squintL))]; };
     function draw(p, info, time) {
       const J = (x, y) => jr(x, y, p.jaw), pro = p.round * 11, gap = p.open * 34 * (1 - p.tuck);
       // lips: pushed out and thick when rounded, rolled in over the teeth when pressed, pulled back when spread
@@ -149,7 +149,7 @@
       // always the same regular view: it never moves closer, also not while a sound is held or the slider is dragged
       { near = 0; if (sp) aim = [aim[0] + (sp[0] - aim[0]) * step * .5, aim[1] + (sp[1] - aim[1]) * step * .5]; const k = 1 - .3 * near, w = 336 * k, h = 318 * k, x = 16 + (Math.max(16, Math.min(352 - w, aim[0] - w * .5)) - 16) * near, y = 70 + (Math.max(70, Math.min(388 - h, aim[1] - h * .5)) - 70) * near; let V = [x, y, w, h];
         if (real) { // the whole window is filled: wider windows see more, but never past the picture's right or lower edge
-          const A = el.clientWidth / Math.max(1, el.clientHeight) || 1; let H = Math.max(h, w / A), Wd = H * A; if (H > 404) { H = 404; Wd = H * A; } const cx = x + w / 2, cy = y + h / 2; V = [Math.min(398 - Wd, cx - Wd / 2), Math.max(12, Math.min(416 - H, cy - H / 2)), Wd, H];
+          const A = el.clientWidth / Math.max(1, el.clientHeight) || 1; const h0 = h + 22; let H = Math.max(h0, w / A), Wd = H * A; if (H > 404) { H = 404; Wd = H * A; } const cx = x + w / 2, cy = y - 22 + h0 / 2; V = [Math.min(398 - Wd, cx - Wd / 2), Math.max(12, Math.min(416 - H, cy - H / 2)), Wd, H];
           q('.hd').setAttribute('transform', `translate(${n(330 + hd[1])} ${n(430 + hd[2])}) rotate(${(hd[0] * 180 / Math.PI).toFixed(3)}) translate(-330 -430)`); S.speed = sp0 ? Math.min(1, Math.max(...T.map((a, i) => Math.hypot(a[0] - sp0[i][0], a[1] - sp0[i][1]))) / 4) : 0; sp0 = T; S.lar = larY; real.draw(S, V, time); if (LA.watchSide) LA.watchSide(real.net(S), S, V); }
         q('svg').setAttribute('viewBox', V.map(n).join(' ')); const e = V[2] / 336; q('.say').setAttribute('transform', `translate(${n(V[0])} ${n(V[1])}) scale(${Math.min(k, e).toFixed(3)}) translate(-16 ${n(-388 + V[3] / Math.min(k, e))})`); }
       s.setAttribute('cx', sp ? n(sp[0]) : -99); s.setAttribute('cy', sp ? n(sp[1]) : -99);
