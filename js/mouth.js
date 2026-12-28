@@ -4,12 +4,6 @@
   // the lower jaw swings on a hinge near the ear
   const HX = 330, HY = 150;
   const jr = (x, y, jaw) => { const a = jaw * .15, dx = x - HX, dy = y - HY; return [HX + dx * Math.cos(a) + dy * Math.sin(a), HY - dx * Math.sin(a) + dy * Math.cos(a)]; };
-  // what to look at, in plain words
-  const where = P => { const s = P.spot, near = P.stop ? 'touches' : 'near'; if (P.type === 'vowel' || P.type === 'glide') return ({ a: 'Jaw drops, tongue lies low', e: 'Tongue forward, half high', 'ɛ': 'Tongue forward, middle low', i: 'Tongue high and forward', o: 'Lips round, tongue pulled back', 'ɔ': 'Lips round, tongue low and back', u: 'Lips push out, tongue high in back', j: 'Tongue high, slides away', w: 'Lips tight and round, then open' })[P.id];
-      if (s === 'lips') return P.stop ? 'Lips press together' : 'Lips almost touch'; if (s === 'teeth') return 'Top teeth rest on the lip'; if (P.trill) return 'Tongue tip flutters on the ridge'; if (P.id === 'ɾ') return 'Tongue tip taps the ridge once'; if (!s) return '';
-      return s[0] < 130 ? `Tongue tip ${near} the top teeth` : s[0] < 150 ? `Tongue tip ${near} the ridge` : s[0] < 175 ? `Tongue ${near} the roof, behind the ridge` : s[0] < 215 ? `Middle of tongue ${near} the roof` : `Back of tongue ${near} the soft roof`; };
-  // always the line of the sound she is making right now; sounds that fly past too fast to read show none. still = a sound is being held, so show its own line at once
-  LA.Cue = () => { let txt = '', id = '', at = -1e9; return (p, time, still) => { if (p !== id) { id = p; at = time; txt = where(LA.PHONES[p]) || ''; } return still || time - at > 90 || time < at ? txt : ''; }; };
   LA.Mouth = function (el) {
     const u = 'm' + (++uid), n = v => v.toFixed(1), pt = p => n(p[0]) + ' ' + n(p[1]);
     const g3 = (id, x1, y1, x2, y2, ...st) => `<linearGradient id="${u}${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${st.map((c, i) => `<stop offset="${i / (st.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient>`;
@@ -53,12 +47,11 @@
       <path class="ghost" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="1 5" stroke-linecap="round" opacity="0" d=""/>
       <circle class="spot" r="24" fill="url(#${u}g)" cx="-99" cy="-99"/>
       <g class="voice"><path class="buzz" fill="none" stroke="#7b3ff2" stroke-width="3" stroke-linecap="round" d="M284 351 q5 -7 10 0 t10 0 t10 0"/></g>
-      <g class="say" opacity="0" style="transition:opacity .15s" font-family="system-ui,sans-serif"><rect class="sayB" y="352" height="26" rx="13" fill="#1f2c3d" opacity=".88"/><text class="sayT" y="369.500" font-size="11.800" font-weight="700" fill="#fff" text-anchor="middle"></text></g>
-    </g></svg>`.replace('<g class="say"', '</g><g class="say"').replace('</defs>', '</defs><g class="hd">').replace('</g></svg>', '</svg>');
+    </g></svg>`.replace('</defs>', '</defs><g class="hd">');
     // the lifelike pictures lie under the drawing; once they are in, only the glow and the short hint of the drawing stay on top
     let real = null, photo = LA.PhotoMouth ? LA.PhotoMouth(el, ok => { real = ok ? photo : null; el.classList.toggle('real', !!ok); if (LA.onmouth) LA.onmouth(); }) : null; if (photo) el.prepend(photo.cv);
     const q = s => el.querySelector(s), cache = {}, SKIP = new Set('.ulip .ulipM .llip .llipM .lipS .skin .skinC .cav .cavC .jawbone .marrow .lroot .ltooth .lpulp .lgum .floor .floorL .velum .velumL .tmuc .mfloor .fren .tongue .tongueC .ttop .pap .fib .fib2 .shine .epi .ghost .mLips .mChin .mFront .mBack .mDown .mTip .mSoft'.split(' ')), set = (s, d) => real && SKIP.has(s) ? 0 : (cache[s] || (cache[s] = [...el.querySelectorAll(s)])).forEach(e => e.setAttribute('d', d));
-    const cue = LA.Cue(); let live = 0, near = 0, aim = [184, 200], glowA = 0, glowKey = '', hist = [], larY = 0, folds = 0, lastT = 0, said = '', sp0 = null;
+    let live = 0, near = 0, aim = [184, 200], glowA = 0, glowKey = '', hist = [], larY = 0, folds = 0, lastT = 0, sp0 = null;
     // the head and the eye: the same movement as in the front view (js/life.js). A nod turns the head about the neck; turning to the side only narrows it a hair
     let hd = [0, 0, 0, 1], lid = [0, 0, 0, 0]; const life = () => { const C = LA.lifeNow; if (!C) return; const c = (x, a) => Math.max(-a, Math.min(a, x)); hd = [c(-.024 * C.pitch - .5 * C.roll, .034), c(2.2 * C.side - 2.4 * C.yaw, 5), c(1.2 * C.pitch - 1.3 * C.breath, 4), 1 - .008 * c(C.yaw, 1)];
       lid = [Math.min(1, Math.max(C.blinkL, C.blink) + .25 * Math.max(0, C.squintL) + .15 * C.lidDroopL), Math.max(0, Math.min(1.2, C.squintL + .8 * C.lidTightL + .3 * C.cheekL)), c(C.browL + .6 * C.browInL + .6 * C.browMidL + .4 * C.browOutL - .4 * C.browDropL - .5 * C.frown, 1.1), Math.max(0, Math.min(1.2, .6 * C.crowL + .7 * C.cheekL + .3 * C.squintL))]; };
@@ -147,10 +140,9 @@
         if (real) { // the whole window is filled: wider windows see more, but never past the picture's right or lower edge
           const A = el.clientWidth / Math.max(1, el.clientHeight) || 1; const h0 = h + 22; let H = Math.max(h0, w / A), Wd = H * A; const most = 404 + 84 * (1 - LA.smooth(.5, .66, A)); if (H > most) { H = most; Wd = H * A; } const cx = x + w / 2, cy = y - 22 + h0 / 2, l = LA.smooth(210, 300, Wd); V = [Math.min(398 - Wd, 32 + (cx - Wd / 2 - 32) * l), H > 404 ? 416 - H : Math.max(12, Math.min(416 - H, cy - H / 2)), Wd, H]; // tall and narrow: more of her head on top, and never without her nose and lips
           q('.hd').setAttribute('transform', `translate(${n(330 + hd[1])} ${n(430 + hd[2])}) rotate(${(hd[0] * 180 / Math.PI).toFixed(3)}) translate(-330 -430)`); S.speed = sp0 ? Math.min(1, Math.max(...T.map((a, i) => Math.hypot(a[0] - sp0[i][0], a[1] - sp0[i][1]))) / 4) : 0; sp0 = T; S.lar = larY; real.draw(S, V, time); if (LA.watchSide) LA.watchSide(real.net(S), S, V); }
-        q('svg').setAttribute('viewBox', V.map(n).join(' ')); const e = V[2] / 336; q('.say').setAttribute('transform', `translate(${n(V[0])} ${n(V[1])}) scale(${Math.min(k, e).toFixed(3)}) translate(-16 ${n(-388 + V[3] / Math.min(k, e))})`); }
+        q('svg').setAttribute('viewBox', V.map(n).join(' ')); }
       s.setAttribute('cx', sp ? n(sp[0]) : -99); s.setAttribute('cy', sp ? n(sp[1]) : -99);
-      // no part names on the picture; while she speaks, one short line says what to look at
-      const txt = busy ? cue(info.id, time) : ''; q('.say').setAttribute('opacity', txt ? 1 : 0); if (txt && txt !== said) { said = txt; q('.sayT').textContent = txt; const w = Math.min(246, txt.length * 6.3 + 24); q('.sayB').setAttribute('x', 22); q('.sayB').setAttribute('width', n(w)); q('.sayT').setAttribute('x', n(22 + w / 2)); }
+      // no words on the picture at all, also not while she speaks
     }
     if (photo) draw(Object.assign(LA.pose('_'), { jaw: .4, open: .5, press: 0, velum: .15, tongue: LA.TONGUES.rest.map(q => q.slice()) }), 'rest', 0);
     let last = [LA.pose('_'), null, 0], drawn = 0; const show = (...a) => { last = a; drawn = 1; draw(...a); }; show(...last);

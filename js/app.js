@@ -22,14 +22,12 @@
   const travel = (pose, key, ms) => { const n = performance.now(); if (key !== from) { glide = shown && far(shown, pose) ? { a: shown, t0: n, ms } : null; from = key; } if (glide) { const u = (n - glide.t0) / glide.ms; if (u >= 1) glide = null; else pose = LA.mix(glide.a, pose, LA.smooth(0, 1, u)); } return shown = pose; };
   // a word begins from wherever her mouth is right now: straight into the first sound, never back to the closed resting mouth first
   let lead = null; const into = (raw, t) => { if (lead.t0 === null) lead.t0 = t; const u = Math.max(0, Math.min(1, (t - lead.t0) / Math.max(1, lead.end - lead.t0))); if (u >= 1) { lead = null; return raw; } return LA.mix(lead.a, LA.mix(lead.to, raw, LA.smooth(.6, 1, u)), LA.smooth(0, 1, u)); };
-  const cue = LA.Cue();
   const soft = LA.soft;
   function show(c, t, shut) {
     c = c || cur; if (!c) return; c.t = t;
     const s = LA.segAt(c.tl, t), seg = c.tl.segs[s], raw = clock && clock.c === c && clock.near ? soft(c.K, clock.near, clock.f) : LA.poseAt((clock && clock.K) || c.K, t), pose = travel(shut ? LA.mix(raw, LA.pose('_'), shut) : lead && lead.run === run && clock && clock.c === c ? into(raw, t) : raw, clock || 'still' + c.held, clock ? 130 : 240);
     face.set(pose, c.lang !== 'en' && clock && clock.c === c ? LA.prosody(c.tl, t) : null);
     if (c.lang !== 'en') { inside.set(pose, seg && !(c === clock?.c && clock.shut > .15) ? { id: seg.p, still: !clock } : null, performance.now()); if (c === cur) mark(s, t); }
-    const say = c.lang !== 'en' && seg && st.view !== 'inside' && st.view !== 'both' ? cue(seg.p, performance.now(), !clock) : ''; $('cue').classList.toggle('on', !!say); if (say) $('cue').textContent = say;
   }
   let lastMark = -2, sliding = false;
   function mark(s, t) {
@@ -232,7 +230,7 @@
   $('popX').onclick = () => pop(); addEventListener('keydown', e => { if (e.key === 'Escape' && open) pop(); }); $('stage').addEventListener('click', () => open && open !== 'moves' && pop());
 
   /* ---------- buttons ---------- */
-  function view(v) { st.view = v; $('person').hidden = v === 'inside'; if (face.close) face.close(v === 'lips' || v === 'both'); $('inside').hidden = v !== 'inside' && v !== 'both'; $('stage').classList.toggle('whole', v === 'person'); $('stage').classList.toggle('both', v === 'both'); fit(); $('cue').classList.remove('on'); $('views').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
+  function view(v) { st.view = v; $('person').hidden = v === 'inside'; if (face.close) face.close(v === 'lips' || v === 'both'); $('inside').hidden = v !== 'inside' && v !== 'both'; $('stage').classList.toggle('whole', v === 'person'); $('stage').classList.toggle('both', v === 'both'); fit(); $('views').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
   function speed(s) { st.speed = s; $('speeds').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.s === s)); }
   function ownMode(m) { st.ownMode = m; store.set('ownMode', m); $('ownMode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); }
 function ownLoad() { st.all = store.get('own.' + st.lang, L().sample); st.own = splitOwn(LA.voice.fix(st.all, st.lang), st.ownMode); st.ownI = 0; }

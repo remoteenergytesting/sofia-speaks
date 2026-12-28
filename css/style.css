@@ -24,16 +24,14 @@ h2{font-size:14px;color:var(--soft);margin:16px 0 4px;font-weight:650}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.chips button{min-height:42px}.chips .right{background:#e0f3e7;border-color:#9bd3b1;color:var(--good)}.chips .almost{background:#fff0d2;border-color:#ecc988;color:var(--mid)}.chips .different,.chips .missed{background:#fde4e1;border-color:#eab0aa;color:var(--bad)}
 .fix{border-top:1.5px solid var(--line);padding:10px 0}.fix p{margin:0 0 8px}details{font-size:14px;color:var(--soft);margin-top:8px}summary{cursor:pointer;min-height:32px;font-weight:650}
 dialog{border:0;border-radius:24px;padding:22px;max-width:min(440px,92vw);color:var(--ink)}dialog::backdrop{background:#2a232088}dialog h3{margin:0 0 8px}dialog .row{margin-top:14px}
-#cue{position:absolute;left:10px;bottom:10px;max-width:calc(100% - 20px);background:#1f2c3de0;color:#fff;font-weight:700;font-size:14px;border-radius:99px;padding:5px 13px;opacity:0;transition:opacity .2s;pointer-events:none}#cue.on{opacity:1}
-
 header{display:flex;align-items:center;gap:10px;padding:6px 12px;max-width:1120px;margin:auto}h1{font-size:20px;margin:0 auto 0 0;font-weight:600;white-space:nowrap}h1 b{color:var(--main)}
 nav{display:flex}nav button{border:0;background:none;border-bottom:3px solid transparent;border-radius:0;padding:6px 8px;color:var(--soft);white-space:nowrap}nav button[aria-selected=true]{color:var(--main);border-color:var(--main)}
 header select{min-width:0;flex:0 1 220px;margin-left:auto}#change{margin-left:auto;padding:6px 12px;font-size:15px}
 main{max-width:1120px;margin:auto;padding:0 12px;display:grid;gap:12px}main>*{min-width:0}
 /* the part you practice with always fits on one screen; the picture takes the room that is left */
 #first{display:flex;flex-direction:column;gap:7px;min-height:var(--room,560px)}#under{display:flex;flex-direction:column;gap:7px;flex:none}
-#stage{position:relative;flex:1 1 0;min-height:118px;border-radius:22px;overflow:hidden;background:#fbd9c0}#stage.photo{background:#efe9d7}#stage>div{position:absolute;inset:0}#stage svg{width:100%;height:100%;display:block}#inside{background:#eef4fb}#stage #cue{inset:auto auto 8px 8px}
-#stage.both #person{right:58%}#stage.both #inside{left:42%;border-left:3px solid #fff}#stage.both.side #person{right:55%}#stage.both.side #inside{left:45%}#stage.whole #cue{top:8px;bottom:auto}
+#stage{position:relative;flex:1 1 0;min-height:118px;border-radius:22px;overflow:hidden;background:#fbd9c0}#stage.photo{background:#efe9d7}#stage>div{position:absolute;inset:0}#stage svg{width:100%;height:100%;display:block}#inside{background:#eef4fb}
+#stage.both #person{right:58%}#stage.both #inside{left:42%;border-left:3px solid #fff}#stage.both.side #person{right:55%}#stage.both.side #inside{left:45%}
 #views,#speeds{display:flex;white-space:nowrap}#views:not(.photo) [data-v=lips]{display:none}
 #how{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 12px;padding:0 4px;min-height:27px;line-height:1.25}#how b{font-size:20px;color:var(--main);overflow-wrap:anywhere;white-space:pre-wrap;min-width:0}#how span{color:var(--soft)}#how.long b{font-size:16px}
 #ownText{display:block;width:100%;border:1.5px solid var(--line);border-radius:16px;padding:9px 14px;background:#fff;font-size:20px;font-weight:700;line-height:1.25;resize:none;overflow:auto;box-shadow:0 1px 5px #7a4a2a14}.editing #ownText{font-size:18px;font-weight:550;border-color:var(--main)}
@@ -50,10 +48,8 @@ footer{position:fixed;inset:auto 0 0 0;background:#fffaf4;border-top:1.5px solid
 @media(max-width:899px){h1{display:none}nav button{padding:6px 7px}header select,#change{margin-left:auto}.editing footer{display:none}.editing #moves,.editing #right,.editing #speeds,.editing #sounds{display:none}.tight #stage,.tight #views{display:none}.tight #first{display:block!important}}
 @media(max-width:374px){#keys button{padding:8px 8px;font-size:15px}#edit .seg button{padding:6px 6px;font-size:13px}#edit .main{padding:8px 9px;font-size:14px}}
 @media(max-width:899px) and (max-height:520px) and (orientation:landscape),(max-height:520px) and (orientation:landscape){body{padding-bottom:62px}#first{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:10px;align-items:stretch}#under{gap:5px;justify-content:center}#under button{min-height:36px}#under #edit button{min-height:40px}#sounds{max-height:104px}#keys button{min-height:42px;padding:4px 12px}footer{display:flex;gap:12px;align-items:center;padding:4px 12px calc(4px + env(safe-area-inset-bottom))}#msg{flex:1;margin:0;max-width:none}#keys{flex:none;margin:0}header{padding:2px 12px}}
-
 .story .s button{all:unset;cursor:pointer;border-radius:6px;padding:1px 3px;line-height:1.7}.story .s button.on{background:#d9efec;color:#14595a}.story .s button:focus-visible{outline:2px solid #1f7a78}
 .real svg{position:absolute;inset:0;width:100%;height:100%}.real .hd>rect,.real .hd>g:not(.voice),.real .hd>path:not(.touch):not(.air):not(.airB):not(.tip):not(.hiss):not(.puffs),.real .hd>ellipse{display:none}.real .touch{opacity:.8;stroke-width:4}.real .airB{opacity:.12!important}.real .air{stroke:#8fd0ff;stroke-width:2.6!important}.real .hiss,.real .puffs{opacity:.75}
-
 /* one screen, no scrolling: the picture takes what is left, everything else opens on top */
 html,body{height:100%;overflow:hidden}body{padding-bottom:0}main{display:block;height:var(--mainH,70vh);overflow:hidden auto;overscroll-behavior:none}
 #under{gap:5px;padding-bottom:4px}
