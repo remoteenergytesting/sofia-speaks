@@ -20,7 +20,8 @@
     return S;
   };
   // rolled r: 0 = tip on the ridge, 1 = tip away. About 15 beats a second on screen: real tongues do 25 to 30, too quick for a screen to show
-  LA.flutter = t => (.5 - .5 * Math.cos(t / 66 * 2 * Math.PI)) ** .8;
+  LA.beat = 66; // ms for one beat of a rolled r: about 40 in normal speech (measured: 36, but a 60-picture screen cannot show that evenly), longer when she speaks slowly
+  LA.flutter = t => (.5 - .5 * Math.cos(t / LA.beat * 2 * Math.PI)) ** .8;
   // brows rise a moment before the strong syllable starts, the head dips with it (measured in the studies)
   LA.prosody = function (tl, t) {
     let brow = 0, nod = 0; const bump = (a, b, c) => t <= a || t >= c ? 0 : t < b ? LA.smooth(a, b, t) : 1 - LA.smooth(b, c, t);

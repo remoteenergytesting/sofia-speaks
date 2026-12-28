@@ -87,6 +87,13 @@
     return x => { if (x <= X[0]) return Y[0] + (x - X[0]); if (x >= X[n-1]) return Y[n-1] + (x - X[n-1]); let i = 0; while (x > X[i+1]) i++; const h = X[i+1] - X[i], t = (x - X[i]) / h, a = t * t, b = a * t; return (2*b - 3*a + 1) * Y[i] + (b - 2*a + t) * h * m[i] + (3*a - 2*b) * Y[i+1] + (b - a) * h * m[i+1]; };
   };
 
+  /* When a sound is held for long, people do not move in slow motion: the mouth travels to the shape at an easy pace, stays with the sound, and leaves in time for the next one.
+     marks = when each sound is heard (ms); gives the curve from heard time to drawn time */
+  LA.way = function (marks, tl) {
+    const xs = [], ys = [], S = tl.segs; S.forEach((s, i) => { const a = marks[i], L = marks[i+1] - a, d = s.t1 - s.t0, v = LA.PHONES[s.p].type === 'vowel', e = v ? .34 : .27, go = Math.min(e * L, 130 + .11 * L); xs.push(a); ys.push(s.t0); if (L > d * 1.6 && go < e * L * .95) { xs.push(a + go, a + L - go); ys.push(s.t0 + d * e, s.t1 - d * e); } });
+    xs.push(marks[S.length]); ys.push(tl.total); return LA.curve(xs, ys);
+  };
+
   // mouth shapes
   const KEYS = ['jaw','open','round','spread','tuck','press','velum','voice','tl','rr','th'];
   LA.pose = function (id, tongueOverride) {
@@ -131,8 +138,10 @@
       let B = A;
       if (P.to && !(s.x && s.x.gem1)) B = Object.assign({}, A, { tl: 0, tongue: LA.TONGUES[P.to].map(q => q.slice()) });
       if (!i) K.push({ t: s.t0 - 120, pose: A }); // the first shape is ready, and seen, before the voice starts
-      const edge = P.type === 'vowel' ? .34 : .27, n0 = K.length;
-      K.push({ t: s.t0 + d * edge, pose: A }, { t: s.t0 + d * (P.to ? .5 : 1 - edge), pose: A });
+      const edge = P.type === 'vowel' ? .34 : P.tuck ? .1 : .27, n0 = K.length;
+      if (P.type === 'vowel') { // a held vowel is never frozen: it opens a little further to its middle, then eases off
+        const less = k => { const q = LA.mix(A, A, 0); q.open *= k; q.jaw *= k; q.spread *= .5 + k / 2; q.round *= .6 + .4 * k; return q; }; K.push({ t: s.t0 + d * edge, pose: less(.9) }, { t: s.t0 + d * .53, pose: A }, { t: s.t0 + d * (1 - edge), pose: less(.92) }); }
+      else K.push({ t: s.t0 + d * edge, pose: A }, { t: s.t0 + d * (P.to ? .5 : 1 - edge), pose: A });
       if (B !== A) K.push({ t: s.t0 + d * .62, pose: B }, { t: s.t0 + d * .9, pose: B });
       if (P.type === 'cons' && P.ton) for (let q = n0; q < K.length; q++) K[q].hold = 1; // the tongue has a place to reach here
       s.mid = s.t0 + d * (P.type === 'vowel' ? .5 : P.to ? .4 : .5);
@@ -154,6 +163,8 @@
     for (let i = 0; i < n; i++) { const z = Math.max(0, C.press[i] - .82) / .18; if (z > 0) { C.press[i] += .35 * z; C.open[i] -= .22 * z; } const q = Math.max(0, C.tuck[i] - .85) / .15; if (q > 0) C.tuck[i] += .2 * q; }
     // rounding is prepared up to 150 ms ahead, wherever lips and tongue tip are free (Lo 2023, Noiray 2011)
     const R = C.round.slice(); for (let i = 0; i < n; i++) { const p = raw[i], free = 1 - Math.min(1, Math.max(p.press, p.tuck, p.tl, p.rr, p.th, p.spread * 1.6)); if (free > 0) { let m = R[i]; for (let j = 1; j <= 37 && i + j < n; j++) m = Math.max(m, R[i + j] * (1 - j / 38)); C.round[i] = R[i] + (m - R[i]) * free * .75; } }
+    // f: the lower lip is on its way to the teeth long before the hiss is heard (lips lead by about 190 ms between vowels: Chandrasekaran et al. 2009)
+    const TK = C.tuck.slice(); for (let i = 0; i < n; i++) { const free = 1 - Math.min(1, Math.max(raw[i].press, raw[i].tl, raw[i].rr * .6, raw[i].th)); if (free > 0) for (let j = 1; j <= 32 && i + j < n; j++) { const v = TK[i + j] * (1 - LA.smooth(0, 33, j)) * .8 * free; if (v > C.tuck[i]) C.tuck[i] = v; } }
     // the soft roof opens early for m and n
     const V = C.velum.slice(), S0 = Math.round((0 - t0) / DT); for (let i = S0; i < n; i++) if (raw[i].voice > .5) for (let j = 1; j <= 11 && i + j < n; j++) C.velum[i] = Math.max(C.velum[i], V[i + j]);
     for (const c of KEYS) { C[c] = blur(C[c], WIDTH[c]); for (let i = 0; i < n; i++) C[c][i] = soft(C[c][i]); }
@@ -163,6 +174,23 @@
     const LAG = [-10, -5, 0, 5, 10, 14], T = TW.map((w, k) => [0, 1].map(d => { const x = raw.map(p => p.tongue[k][d]), near = blur(x, w), wide = blur(x, 46), n2 = near.length; return near.map((_, i) => { const j = Math.max(0, Math.min(n2 - 1, i - LAG[k] / DT)), f = Math.floor(j), g = Math.min(n2 - 1, f + 1), a = near[f] + (near[g] - near[f]) * (j - f), h = Math.min(1, H[i] * 1.15); const v = k < 2 ? a + .14 * (a - wide[i]) : a + .34 * (wide[i] - a); return near[i] * h + v * (1 - h); }); }));
     const B = { t0, n, C, T }; if (LA.keyWeights) { B.w = {}; for (let i = 0; i < n; i++) { const p = {}; for (const c of KEYS) p[c] = C[c][i]; const w = LA.keyWeights(p); for (const k in w) (B.w[k] = B.w[k] || new Float64Array(n))[i] = w[k]; } for (const k in B.w) B.w[k] = blur(B.w[k], 12); }
     return B;
+  };
+  // the picture for one moment: a soft average of the moments just before and after it, so quick sounds (t, rr) flow through in-between shapes
+  // instead of snapping. For p, b and m the lips start closing early, really meet, and part gently, however fast the word is, as people do
+  const TAPS = [[-56, .2], [-42, .42], [-28, .7], [-14, .92], [0, 1], [14, .92], [28, .7], [42, .42], [56, .2]], SEAL = 130;
+  LA.ease = slow => slow <= 1.2 ? 1 : Math.min(2.1, .62 + .52 * Math.sqrt(slow)); // slow speech: everything eases in and out over a longer time
+  LA.soft = (K, near0, f) => {
+    const near = f > 1 ? ms => near0(ms * f) : near0;
+    let o = null, sum = 0; for (const [ms, w] of TAPS) { const p = LA.poseAt(K, near(ms)); sum += w; o = o ? LA.mix(o, p, w / sum) : p; }
+    // how near is the closing before and the one after; when two come close together (mamá, papá) each takes less time, so the vowel between still opens
+    // every closing has its own reach on each side, worked out from the gap to its neighbour, so nothing switches from one picture to the next
+    const D = [], runs = []; for (let d = -210; d <= 210; d += 7) D.push([d, LA.poseAt(K, near(d))]);
+    for (let i = 0; i < D.length; i++) { const v = D[i][1].press, u = i ? D[i-1][1].press : v, on = v > .64, was = u > .64, x = on !== was ? D[i-1][0] + 7 * (.64 - u) / (v - u) : 0; if (on && (!was || !i)) runs.push({ a: i ? x : -999, b: 999 }); if (!on && was) runs[runs.length-1].b = x; }
+    const reach = gap => Math.max(30, Math.min(SEAL, gap * .68)); let e = 0, W = 0, shut = null;
+    runs.forEach((q, i) => { let top = 0, sw = 0, P = null; for (const [d, p] of D) if (d > q.a - 1 && d < q.b + 1) { top = Math.max(top, p.press); const w = LA.smooth(.62, .85, p.press) * (1 - Math.abs(d) / 217) ** 2 + 1e-6; sw += w; P = P ? LA.mix(P, p, w / sw) : p; }
+      const z = Math.max(0, q.a, -q.b), gap = q.b < 0 ? (runs[i+1] ? runs[i+1].a - q.b : 999) : q.a > 0 ? (runs[i-1] ? q.a - runs[i-1].b : 999) : 999;
+      const v = (1 - LA.smooth(0, reach(gap), z)) * LA.smooth(.62, .8, top); if (!P || v < 1e-4) return; e = Math.max(e, v); const w = v ** 3; W += w; shut = shut ? LA.mix(shut, P, w / W) : P; });
+    return shut ? LA.mix(o, shut, e) : o;
   };
   LA.poseAt = function (K, t) {
     const B = K.B || Object.defineProperty(K, 'B', { value: bake(K) }).B, x = Math.max(1, Math.min(B.n - 3, (t - B.t0) / DT)), i = Math.floor(x), f = x - i;

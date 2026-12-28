@@ -7,6 +7,9 @@
   const A = new Audio(), got = {}; let stopRec = null; A.preload = 'auto';
   // phones only let a page play sound after a touch: the first touch opens this one player for good
   const open1 = () => { removeEventListener('pointerdown', open1, true); if (!A.src) { A.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; const p = A.play(); if (p) p.catch(() => {}); } }; addEventListener('pointerdown', open1, true);
+  // her recordings as plain sound, for LA.stretch
+  const SR = 32000, AC = window.OfflineAudioContext || window.webkitOfflineAudioContext, made = new Map(), pcm = new Map();
+  const sound = file => { if (!pcm.has(file)) { if (pcm.size > 80) pcm.delete(pcm.keys().next().value); const p = fetch(file).then(a => { if (!a.ok) throw 0; return a.arrayBuffer(); }).then(b => new Promise((ok, no) => { const q = new AC(1, SR, SR).decodeAudioData(b, ok, no); if (q && q.catch) q.catch(no); })).then(b => b.getChannelData(0)); pcm.set(file, p); p.catch(() => pcm.delete(file)); } return pcm.get(file); };
   const V = LA.voice = {
     muted: false,
     pick(langId) {
@@ -22,8 +25,25 @@
     key: t => t.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/ +/g, ' ').trim(),
     rec(text, langId) { const R = (LA.recorded || {})[langId]; const r = R && R[V.key(text)]; return r ? { file: 'voices/' + langId + '/' + r[0] + '.m4a', ms: r[1], marks: r[2] } : null; },
     ready(text, langId) { const r = V.rec(text, langId); if (r && !got[r.file]) got[r.file] = fetch(r.file).then(a => { if (!a.ok) throw 0; return a.blob(); }).then(b => URL.createObjectURL(b)).catch(() => { delete got[r.file]; return r.file; }); return r; },
+    /* Lines made on this device from her recordings: very slow ones, and new lines joined from words she recorded. Free, and kept after the first time. */
+    find: (langId, t) => { const r = V.rec(t, langId); return r && { file: r.file, marks: r.marks }; },
+    // the pieces of a line, or null if one of its words was never recorded
+    pieces(text, langId, an, tl) { const w = V.rec(text, langId); if (w && w.marks.length === tl.segs.length + 1) return [{ rec: w, segs: tl.segs, i: 0, j: an.words.length, whole: 1 }]; return LA.stretch && AC ? LA.stretch.plan(an, tl, t => V.find(langId, t)) : null; },
+    make(text, langId, an, tl, slow) {
+      const key = langId + '|' + V.key(text) + '|' + /\?/.test(text) + '|' + slow; if (made.has(key)) { const m = made.get(key); made.delete(key); made.set(key, m); return m; }
+      const pl = V.pieces(text, langId, an, tl); if (!pl) return null;
+      // slow versions made ahead of time with the best stretcher: only played here
+      const sm = pl[0].whole && ((LA.recordedSlow || {})[langId] || {})[V.key(text)], sk = [2.5, 5, 7.5].indexOf(slow);
+      if (sm && sk >= 0 && sm[sk].length === tl.segs.length + 1) { const f = pl[0].rec.file.replace(/([^/]+)\.m4a$/, 'slow/$1-' + (sk + 1) + '.m4a'), m = fetch(f).then(a => { if (!a.ok) throw 0; return a.blob(); }).then(b => ({ url: URL.createObjectURL(b), marks: sm[sk] })); made.set(key, m); m.catch(() => { made.delete(key); delete LA.recordedSlow[langId][V.key(text)]; }); return m; }
+      const m = Promise.all(pl.map(async p => { if (p.gap) return; p.x = await sound(p.rec.file); p.at = p.segs.map((s, i) => ({ p: s.p, a: Math.round(p.rec.marks[i] * SR / 1000), b: Math.round(p.rec.marks[i + 1] * SR / 1000) })); })).then(() => {
+        const r = pl[0].whole ? LA.stretch.make([{ x: pl[0].x, segs: pl[0].at }], SR, { slow }) : LA.stretch.line(pl, tl, an, SR, slow, /\?/.test(text) && !/(^|[¿ ])(qu[eé]|qui[eé]n|c[oó]mo|cu[aá]|d[oó]nde|ad[oó]nde)/i.test(text));
+        return { url: URL.createObjectURL(new Blob([LA.stretch.wav(r.y, SR)], { type: 'audio/wav' })), marks: r.marks }; });
+      made.set(key, m); m.catch(() => made.delete(key)); if (made.size > 40) { const [k, old] = made.entries().next().value; made.delete(k); old.then(o => URL.revokeObjectURL(o.url)).catch(() => {}); } return m;
+    },
+    // "musica" typed without its accent: use the word she knows, if there is only one it can be
+    fix(text, langId) { const R = (LA.recorded || {})[langId]; if (!R) return text; if (!V.bare) { V.bare = {}; for (const k in R) if (!k.includes(' ')) { const b = LA.strip(k); V.bare[b] = b in V.bare ? '' : k; } } return text.replace(/\p{L}+/gu, w => { const l = w.toLowerCase(), k = R[l] ? '' : V.bare[LA.strip(l)]; return !k || k.length !== w.length ? w : [...k].map((c, i) => w[i] === w[i].toLowerCase() ? c : c.toUpperCase()).join(''); }); },
     async sayRec(r, o) { // resolves like say(); o.start(true) at the moment sound begins, o.at(ms) keeps the mouth on the sound
-      const my = ++token; if (S) S.cancel(); const url = await (got[r.file] || r.file); if (my !== token) return { spoken: false, cancelled: true };
+      const my = ++token; if (S) S.cancel(); const url = r.url || await (got[r.file] || r.file); if (my !== token) return { spoken: false, cancelled: true };
       return new Promise(res => { let on = 0, done = 0; const fin = x => { if (done) return; done = 1; clearTimeout(wd); A.onplaying = A.onended = A.onerror = A.ontimeupdate = null; res(Object.assign({ cancelled: my !== token }, x)); }; stopRec = () => { A.pause(); fin({ spoken: !!on }); };
         A.onplaying = () => { if (!on) { on = 1; o.start(true); } }; A.ontimeupdate = () => { if (on && !A.paused) o.at(A.currentTime * 1000); }; A.onended = () => { V.talked = performance.now(); fin({ spoken: true }); };
         const bad = () => { if (!on) fin({ spoken: false, failed: true }); }; A.onerror = bad; const wd = setTimeout(() => { if (!on) { A.pause(); bad(); } }, 4000);

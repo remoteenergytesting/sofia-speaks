@@ -4,7 +4,7 @@
   const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem('sofia.' + k)); return v ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('sofia.' + k, JSON.stringify(v)); } catch (e) {} } };
   const Q = new URLSearchParams(location.search); LA.voice.muted = Q.has('mute');
   const langs = Object.values(LA.languages).filter(l => l.id === 'es'); // one language first, done well. Italian is kept in its file, just not offered
-  const st = { lang: store.get('lang', 'es'), tab: 'lessons', lesson: 0, i: 0, view: 'person', speed: 1, own: [], ownI: 0, ownMode: store.get('ownMode', 'line'), target: 'word' };
+  const st = { lang: store.get('lang', 'es'), tab: 'lessons', lesson: 0, i: 0, view: 'person', speed: 1, edit: false, all: '', own: [], ownI: 0, ownMode: store.get('ownMode', 'line'), target: 'word' };
   if (!langs.some(l => l.id === st.lang)) st.lang = 'es';
   let face = LA.Face($('person')), inside = LA.Mouth($('inside'));
   // the realistic Sofia takes over once her pictures are in; the drawn one stays if this device cannot show her
@@ -21,9 +21,10 @@
   let glide = null, shown = null, from = null; const far = (a, b) => ['jaw', 'open', 'round', 'spread', 'tuck', 'press', 'tl', 'rr', 'th'].some(k => Math.abs(a[k] - b[k]) > .06) || a.tongue.some((q, i) => Math.abs(q[1] - b.tongue[i][1]) > 3);
   const travel = (pose, key, ms) => { const n = performance.now(); if (key !== from) { glide = shown && far(shown, pose) ? { a: shown, t0: n, ms } : null; from = key; } if (glide) { const u = (n - glide.t0) / glide.ms; if (u >= 1) glide = null; else pose = LA.mix(glide.a, pose, LA.smooth(0, 1, u)); } return shown = pose; };
   const cue = LA.Cue();
+  const soft = LA.soft;
   function show(c, t, shut) {
     c = c || cur; if (!c) return; c.t = t;
-    const s = LA.segAt(c.tl, t), seg = c.tl.segs[s], raw = LA.poseAt((clock && clock.K) || c.K, t), pose = travel(shut ? LA.mix(raw, LA.pose('_'), shut) : raw, clock || 'still' + c.held, clock ? 130 : 240);
+    const s = LA.segAt(c.tl, t), seg = c.tl.segs[s], raw = clock && clock.c === c && clock.near ? soft(c.K, clock.near, clock.f) : LA.poseAt((clock && clock.K) || c.K, t), pose = travel(shut ? LA.mix(raw, LA.pose('_'), shut) : raw, clock || 'still' + c.held, clock ? 130 : 240);
     face.set(pose, c.lang !== 'en' && clock && clock.c === c ? LA.prosody(c.tl, t) : null);
     if (c.lang !== 'en') { inside.set(pose, seg && !(c === clock?.c && clock.shut > .15) ? { id: seg.p, still: !clock } : null, performance.now()); if (c === cur) mark(s, t); }
     const say = c.lang !== 'en' && seg && st.view !== 'inside' && st.view !== 'both' ? cue(seg.p, performance.now(), !clock) : ''; $('cue').classList.toggle('on', !!say); if (say) $('cue').textContent = say;
@@ -33,7 +34,7 @@
     $('scrub').value = Math.round(1000 * Math.max(0, Math.min(1, t / cur.tl.total)));
     if (s === lastMark) return; lastMark = s;
     const seg = cur.tl.segs[s];
-    $('sounds').querySelectorAll('button').forEach(b => { const on = +b.dataset.i === s; b.classList.toggle('on', on); if (on) { const p = b.parentNode; p.scrollLeft = b.offsetLeft - p.offsetLeft - p.clientWidth / 2 + 20; } });
+    $('sounds').querySelectorAll('button').forEach(b => { const on = +b.dataset.i === s; b.classList.toggle('on', on); if (on && $('sounds').scrollHeight > $('sounds').clientHeight + 4) b.scrollIntoView({ block: 'nearest' }); });
     document.querySelectorAll('[data-w]').forEach(e => e.classList.toggle('on', !!seg && seg.p !== '_' && e.dataset.t === cur.text && +e.dataset.w === seg.w && (e.dataset.s === undefined || +e.dataset.s === seg.s)));
     const P = seg && LA.PHONES[seg.p];
     $('soundInfo').innerHTML = P && P.like ? `<b>${esc(letters(seg))}</b> sounds like ${esc(P.like)}. ${esc(P.tip)}` : 'Tap a sound, or drag the slider, to see how the mouth makes it.';
@@ -43,36 +44,50 @@
   function setCur(text) {
     if (cur && cur.text === text && cur.lang === st.lang) return cur;
     cur = load(text, st.lang); lastMark = -2; let w = -2;
-    $('sounds').innerHTML = cur.tl.segs.map((s, i) => { if (s.p === '_' || (s.x && s.x.gem)) return ''; const gap = w !== -2 && s.w !== w ? '<i></i>' : ''; w = s.w; return `${gap}<button data-i="${i}" title="${esc(LA.PHONES[s.p].like || '')}">${esc(letters(s))}${s.x && s.x.gem1 ? '·' : ''}</button>`; }).join('');
-    $('now').innerHTML = `<span lang="${st.lang}">${esc(text)}${text.length < 20 ? `<small>${esc(cur.an.words.map(w => w.respell).join(' '))}</small>` : ''}</span>`;
+    // blocks of one word touch; there is only space between the words
+    const by = []; cur.tl.segs.forEach((s, i) => { if (s.p === '_' || (s.x && s.x.gem)) return; if (s.w !== w) { by.push(''); w = s.w; } by[by.length - 1] += `<button data-i="${i}" title="${esc(LA.PHONES[s.p].like || '')}">${esc(letters(s))}${s.x && s.x.gem1 ? '·' : ''}</button>`; });
+    $('sounds').innerHTML = by.map(b => `<span>${b}</span>`).join(''); const n = cur.tl.segs.length; $('sounds').className = n > 52 ? 'xs' : n > 30 ? 's' : n > 14 ? 'm' : '';
+    if (!st.edit) { $('ownText').value = text; how(cur.an, text); }
     LA.voice.ready(text, st.lang); show(cur, -400); return cur;
   }
-  function halt() { run++; clock = null; LA.voice.stop(); }
-  const calKey = (lang, rate, n) => { const v = LA.voice.pick(lang); return 'cal2.' + (v ? v.name : 'none') + '.' + rate + (n < 2 ? '.one' : ''); };
+  // the line above the box: how to say it (and what it means, if the lessons know)
+  function how(an, text) { const it = !st.edit && item(); $('how').firstChild.textContent = an.words.map(w => w.respell).join('  ').replace(/-/g, '\u2011'); $('how').lastChild.textContent = it && it.w === text && it.en ? it.en : ''; $('how').classList.toggle('long', $('how').textContent.length > 44); fit(); }
+  const quiet = () => { run++; clock = null; LA.voice.stop(); };
+  let loop = 0; const loopShow = () => { if (st.tab === 'own') $('hear').textContent = loop ? 'Stop' : 'Repeat'; $('hear').classList.toggle('going', !!loop); };
+  function halt() { const was = clock; loop = 0; loopShow(); quiet(); if (was && was.c === cur) { cur.held = undefined; show(cur, -400); } }
+  // my words: she says the line again and again, with a short pause, until Next, Back or Stop
+  async function repeat() { halt(); const it = item(), my = loop = performance.now(); if (!it) return; loopShow(); bubble(st.own.length > 1 ? `Repeats until you press Next ${st.ownMode}.` : 'Repeats until you press Stop.');
+    while (loop === my && await play(it.w, st.lang) && loop === my) await new Promise(z => setTimeout(z, 1100)); if (loop === my) { loop = 0; loopShow(); } }
+  const slowBy = v => v > .9 ? 1 : v > .3 ? 2.5 : v > .15 ? 5 : 7.5; // Slow is what "Slowest" was before; Slower takes 2 times as long as that, Slowest 3 times
+  const calKey = (lang, rate, n) => { const v = LA.voice.pick(lang); return 'cal3.' + (v ? v.name : 'none') + '.' + rate + (n < 2 ? '.one' : ''); };
   // say something and move the mouth with it. Resolves true if it ran to the end.
   async function play(text, lang, o = {}) {
-    halt(); const me = run; if (LA.listen.tail) { await Promise.race([LA.listen.tail, new Promise(z => setTimeout(z, LA.listen.idleOpen ? 300 : 3000))]); if (me !== run) return false; } // the microphone is still closing
+    quiet(); const me = run; if (LA.listen.tail) { await Promise.race([LA.listen.tail, new Promise(z => setTimeout(z, LA.listen.idleOpen ? 300 : 3000))]); if (me !== run) return false; } // the microphone is still closing
     const c = lang === 'en' ? load(text, 'en') : setCur(text); lastMark = -2;
     const speed = o.speed || (lang === 'en' ? 1 : st.speed);
     const short = lang !== 'en' && c.an.words.length <= 3;
-    const rec = lang !== 'en' && LA.voice.ready(text, lang), marks = rec && rec.marks, S = c.tl.segs;
-    if (rec && marks.length === S.length + 1) { // her own recording: every mouth shape sits on the moment its sound is heard
-      const rate = speed < .5 ? .4 : speed < .9 ? .62 : short ? .86 : .92, curve = LA.curve(marks, S.map(s => s.t0).concat(c.tl.total)); let at = 0;
+    // small timing errors are walked off bit by bit (want -> at), so the mouth never hops
+    const S = c.tl.segs, slow = slowBy(speed); LA.beat = 40 * Math.min(4, slow); const own = lang !== 'en' && LA.voice.ready(text, lang), pl = lang !== 'en' && LA.voice.pieces(text, lang, c.an, c.tl); let rec = null, rate = 1;
+    if (pl) { if (pl[0].whole && slow === 1) { rec = own; rate = short ? .86 : .92; }
+      else { try { rec = await LA.voice.make(text, lang, c.an, c.tl, slow === 1 ? 1.09 : slow); } catch (e) { if (pl[0].whole) { rec = own; rate = 1 / Math.min(4, slow); } } if (me !== run) return false; } }
+    const marks = rec && rec.marks;
+    if (rec && marks.length === S.length + 1) { // her own voice: every mouth shape sits on the moment its sound is heard
+      const curve = LA.way(marks, c.tl); let at = 0, want = 0;
       const p0 = performance.now(); clock = { c, pos: n => Math.min(curve(0), n - p0 - 330 + Math.min(0, curve(0))) }; await new Promise(z => setTimeout(z, 330)); if (me !== run) return false;
-      const r = await LA.voice.sayRec(rec, { rate, start: () => { if (me === run) { at = performance.now(); clock = { c, pos: n => curve((n - at) * rate), end() {} }; } }, at: ms => { const d = performance.now() - ms / rate - at; if (Math.abs(d) > 45) at += d * .5; } });
+      const r = await LA.voice.sayRec(rec, { rate, start: () => { if (me === run) { at = want = performance.now(); let ln = at; clock = { c, pos: n => { const g = Math.max(0, Math.min(50, n - ln)); ln = Math.max(ln, n); at += Math.max(-.12 * g, Math.min(.12 * g, want - at)); return curve((n - at) * rate); }, near: ms => curve((performance.now() - at + ms) * rate), f: LA.ease(slow), end() {} }; } }, at: ms => { const w = performance.now() - ms / rate; if (Math.abs(w - at) > 30) want = w; if (w - at > 260) at = w; } });
       if (me !== run) return false; if (r.spoken) { while (clock && me === run) await new Promise(z => setTimeout(z, 30)); return me === run; }
     }
     // always the whole word, never cut into pieces: a piece said alone ("ho" ... "la") is not how anybody says it
-    const rate = short ? (speed < .5 ? .3 : speed < .9 ? .6 : .9) : lang === 'en' ? speed : speed * .8;
-    const k = calKey(lang, rate, c.an.words.length), scale = store.get(k, 1 / rate), T0 = { at: 0 };
-    const total = c.tl.total * scale;
+    // this device's own voice, only for words Sofia never recorded. Its timing is a good guess: how long each sound usually lasts, corrected at every word it reports
+    rate = lang === 'en' ? speed : Math.max(.1, (slow === 1 ? (short ? .9 : .8) : (short ? .75 : .7) / slow));
+    const N = LA.natural(c.tl, c.an), end = N[N.length - 1], NX = N.map(v => v * .8 / rate), C0 = LA.way(NX, c.tl), C = x => C0(x * .8 / rate), k = calKey(lang, rate, c.an.words.length), scale = store.get(k, .8 / rate), T0 = { at: 0 }, total = end * scale;
     let finish; const visual = new Promise(r => finish = r);
-    const startClock = () => { T0.at = performance.now(); clock = { c, pos: n => (n - T0.at) / scale, end: finish }; };
+    const startClock = () => { T0.at = performance.now(); clock = { c, pos: n => C((n - T0.at) / scale), near: ms => C((performance.now() - T0.at + ms) / scale), f: LA.ease(slow), end: finish }; };
     if (short) { const p0 = performance.now(); clock = { c, pos: n => Math.min(0, n - p0 - 330) }; await new Promise(z => setTimeout(z, 380)); if (me !== run) return false; } // first shape before the voice
     const r = await LA.voice.say(text, lang, { rate, start: (ok, why) => { if (me === run) { startClock(); if (!ok && !why && lang !== 'en') noVoice(); } }, word: ch => {
-      if (me !== run || !clock) return; const w = c.an.words.find(w => ch >= w.start && ch < w.end); if (w && w.t0 !== undefined && w.t0 > 0) { const at = performance.now() - w.t0 * scale; if (Math.abs(at - T0.at) > 25) from = null; T0.at = at; } } });
+      if (me !== run || !clock) return; const w = c.an.words.find(w => ch >= w.start && ch < w.end); const q = w ? S.findIndex(s => s.w === c.an.words.indexOf(w)) : -1; if (q > 0) { const at = performance.now() - N[q] * scale; if (Math.abs(at - T0.at) > 25) from = null; T0.at = at; } } });
     if (me !== run) return false;
-    if (r.spoken && r.ms > 150 && c.tl.total > 250) { const got = (r.ms - 270) / c.tl.total; /* the voice ends with about a quarter second of silence */ if (got > .3 && got < 6) store.set(k, +(scale * .5 + got * .5).toFixed(3)); clock = null; show(c, c.tl.total + 420); }
+    if (r.spoken && r.ms > 150 && c.tl.total > 250) { const got = (r.ms - 270) / end; /* the voice ends with about a quarter second of silence */ if (got > .3 && got < 12) store.set(k, +(scale * .5 + got * .5).toFixed(3)); clock = null; show(c, c.tl.total + 420); }
     else if (clock) await Promise.race([visual, new Promise(z => setTimeout(z, total + 400))]);
     return me === run;
   }
@@ -94,26 +109,31 @@
   function draw() {
     $('lang').value = st.lang;
     $('tabLessons').setAttribute('aria-selected', st.tab === 'lessons'); $('tabOwn').setAttribute('aria-selected', st.tab === 'own');
-    $('lessonBar').hidden = st.tab === 'own' && !st.own.length; $('lesson').hidden = st.tab === 'own'; $('ownBox').hidden = st.tab !== 'own';
-    $('lesson').innerHTML = L().lessons.map((l, i) => `<option value="${i}">${esc(l.name)}</option>`).join(''); $('lesson').value = st.lesson;
-    const it = item(); $('result').innerHTML = ''; st.target = 'word';
-    ['hear','speak','next','back'].forEach(b => $(b).disabled = !it); $('moves').hidden = !it;
-    if (!it) { $('now').innerHTML = ''; $('card').hidden = true; $('count').textContent = ''; bubble('Type or paste anything you want to say, then press "Practice this".'); return; }
-    $('card').hidden = false; $('count').textContent = `${idx() + 1} of ${items().length}`; $('back').disabled = idx() === 0;
-    $('next').textContent = idx() === items().length - 1 ? 'Start over' : 'Next ›';
+    const own = st.tab === 'own', what = st.ownMode === 'word' ? 'word' : 'line'; $('lesson').hidden = own; $('change').hidden = !own || !st.own.length;
+    const topics = new Map(); L().lessons.forEach((l, i) => { const g = l.group || 'Lessons'; topics.set(g, (topics.get(g) || '') + `<option value="${i}">${esc(l.name)}</option>`); });
+    $('lesson').innerHTML = [...topics].map(([g, o]) => `<optgroup label="${esc(g)}">${o}</optgroup>`).join(''); $('lesson').value = st.lesson;
+    const it = item(); $('result').innerHTML = ''; st.target = 'word'; editing(!it);
+    ['hear','speak','next','back'].forEach(b => $(b).disabled = !it); $('moves').hidden = !it; $('next').classList.toggle('main', own); $('speak').classList.toggle('main', !own); $('hear').textContent = 'Hear it'; loopShow();
+    if (!it) { $('sounds').innerHTML = ''; $('ownText').value = st.all; $('card').hidden = true; $('count').textContent = ''; $('next').textContent = `Next ${what} ›`; bubble('Type or paste anything, then press "Practice this".'); typing(); return; }
+    const last = idx() === items().length - 1; $('card').hidden = false; $('count').textContent = (own ? what[0].toUpperCase() + what.slice(1) + ' ' : '') + `${idx() + 1} of ${items().length}`; $('back').disabled = idx() === 0;
+    $('next').textContent = last && !own ? 'Next lesson ›' : last && items().length > 1 ? 'Start over' : own ? `Next ${what} ›` : 'Next ›'; $('next').disabled = items().length < 2;
     setCur(it.w); const an = cur.an, long = it.w.length > 22, guessed = an.words.some(w => w.guessed);
     $('card').innerHTML = `${it.en ? `<div class="en">${esc(it.en)}</div>` : ''}<p class="w${long ? ' long' : ''}" lang="${st.lang}">${esc(it.w)}</p>
-      <div class="how" title="How to say it">${esc(an.words.map(w => w.respell).join('  '))}</div>
-      <div class="syl" lang="${st.lang}">${an.words.map((w, wi) => w.syls.map((s, si) => `<button class="${s.stress && w.syls.length > 1 ? 'st' : ''}" data-t="${esc(it.w)}" data-w="${wi}" data-s="${si}">${esc(s.text)}</button>`).join('')).join('<u></u>')}</div>
-      <p class="note">${it.mean ? esc(it.mean) : 'Your own text. I do not have a meaning stored for it.'}${an.words.some(w => w.syls.length > 1) ? ' CAPITALS and the outlined piece are said stronger.' : ''}</p>
+      <div class="syl" lang="${st.lang}">${an.words.map((w, wi) => '<span>' + w.syls.map((s, si) => `<button class="${s.stress && w.syls.length > 1 ? 'st' : ''}" data-t="${esc(it.w)}" data-w="${wi}" data-s="${si}">${esc(s.text)}</button>`).join('') + '</span>').join('')}</div>
+      <p class="note">${it.mean ? esc(it.mean) : own ? 'Your own text. I do not have a meaning stored for it.' : ''}${an.words.some(w => w.syls.length > 1) ? ' CAPITALS and the outlined piece are said stronger.' : ''}</p>
       ${guessed ? '<p class="note">Italian spelling does not always show which part is strong. For some of these words the marks and mouth are my best guess, so follow the voice.</p>' : ''}
-      ${it.s ? `<div class="sent"><h2>In a sentence</h2><p class="s" lang="${st.lang}">${sentence(it.s)}</p><p class="en">${esc(it.sEn)}</p><p class="note">${esc(LA.analyse(it.s, st.lang).words.map(w => w.respell).join('  '))}</p><div class="row"><button id="hearS">Hear sentence</button><button id="speakS">Speak sentence</button></div></div>` : ''}`;
+      ${it.s ? `<div class="sent"><h2>In a sentence</h2><p class="s" lang="${st.lang}">${sentence(it.s)}</p><p class="en">${esc(it.sEn)}</p><p class="note">${esc(LA.analyse(it.s, st.lang).words.map(w => w.respell).join('  '))}</p><div class="row"><button id="hearS">Hear sentence</button><button id="speakS">Speak sentence</button></div></div>` : ''}
+      ${story() ? `<div class="sent story"><h2>${esc(L().lessons[st.lesson].name)}</h2><p class="s" lang="${st.lang}">${items().map((x, i) => `<button data-l="${i}" class="${i === st.i ? 'on' : ''}">${esc(x.w)}</button>`).join(' ')}</p><div class="row"><button id="hearAll">Hear it all</button></div></div>` : ''}`;
+    if (story()) { $('hearAll').onclick = hearAll; $('card').querySelectorAll('[data-l]').forEach(b => b.onclick = () => { halt(); LA.listen.cancel(); st.i = +b.dataset.l; draw(); teach(); }); }
     if (it.s) { $('hearS').onclick = () => { bubble('Listen to the whole sentence.'); play(it.s, st.lang); }; $('speakS').onclick = () => speak(it.s); }
   }
+  const story = () => st.tab !== 'own' && !!L().lessons[st.lesson].text;
+  // the whole text, line after line, until the end or until anything else is pressed
+  async function hearAll() { const l = st.lesson; for (let i = 0; i < items().length; i++) { halt(); st.i = i; draw(); const it = item(); bubble(`${it.w} — ${it.en}`); if (!await play(it.w, st.lang) || st.lesson !== l || item() !== it) return; await new Promise(r => setTimeout(r, 450)); if (st.lesson !== l || item() !== it) return; } bubble('That was all of it. Now say it line by line.'); }
   function sentence(s) { const an = LA.analyse(s, st.lang); let o = '', p = 0; an.words.forEach((w, i) => { o += esc(s.slice(p, w.start)) + `<span data-t="${esc(s)}" data-w="${i}">${esc(w.text)}</span>`; p = w.end; }); return o + esc(s.slice(p)); }
   // she only says the word itself; everything else is written, not spoken
-  async function teach() { const it = item(); if (!it) return; bubble(it.en ? `${it.w} — ${it.en}` : it.w); if (await play(it.w, st.lang) && item() === it) bubble('Your turn. Press Speak, and say it after me.'); }
-  function move(d) { halt(); LA.listen.cancel(); const n = items().length; if (st.tab === 'own') st.ownI = (st.ownI + d + n) % n; else st.i = (st.i + d + n) % n; draw(); teach(); }
+  async function teach() { const it = item(); if (!it) return; if (st.tab === 'own') return repeat(); bubble(it.en ? `${it.w} — ${it.en}` : it.w); if (await play(it.w, st.lang) && item() === it) bubble('Your turn. Press Speak, and say it after me.'); }
+  function move(d) { halt(); LA.listen.cancel(); const n = items().length; if (st.tab === 'own') st.ownI = (st.ownI + d + n) % n; else if (d > 0 && st.i === n - 1) { st.lesson = (st.lesson + 1) % L().lessons.length; st.i = 0; } else st.i = (st.i + d + n) % n; draw(); teach(); }
 
   /* ---------- speaking and the score ---------- */
   let busy = false, rec = null;
@@ -175,35 +195,46 @@
 
   /* ---------- my words ---------- */
   function splitOwn(text, mode) {
-    let lines = text.split(/\n+/).map(s => s.trim()).filter(s => /\p{L}|\d/u.test(s)).flatMap(s => s.length > 140 ? s.match(/[^.!?]+[.!?]*\s*/g).map(x => x.trim()).filter(x => /\p{L}|\d/u.test(x)) : [s]);
+    let cut = s => s.length <= 90 ? [s] : (s.match(/[^.!?]+[.!?]*\s*/g) || [s]).flatMap(x => x.length <= 90 ? [x] : (x.match(/[^,;:]+[,;:]*\s*/g) || [x]).flatMap(y => y.match(/.{1,90}(?=\s|$)/g) || [y])), lines = text.split(/\n+/).flatMap(cut).map(s => s.trim()).filter(s => /\p{L}|\d/u.test(s));
     if (mode === 'word') lines = lines.flatMap(l => LA.analyse(l, st.lang).words.map(w => w.text));
     const all = L().lessons.flatMap(l => l.items), n = s => LA.strip(s).replace(/[^\p{L}\d ]/gu, '').trim();
     return lines.map(w => { const k = all.find(i => n(i.w) === n(w)), f = !k && all.find(i => i.s && n(i.s) === n(w)); return k ? { w, en: k.en, mean: k.mean } : f ? { w, en: f.sEn } : { w }; });
   }
-  function useOwn() { const t = $('ownText').value; store.set('own.' + st.lang, t); st.own = splitOwn(t, st.ownMode); st.ownI = 0; halt(); draw(); if (st.own.length) teach(); }
+  /* The box under the view buttons is the one place to type. Resting, it shows the current word or line; touched, it opens for typing. */
+  function editing(on) { st.edit = on; document.body.classList.toggle('editing', on); $('edit').hidden = !on; }
+  function typing() { const b = $('ownText'), t = b.value.slice(0, b.selectionStart ?? 0).split('\n').length - 1, l = b.value.split('\n')[t] || ''; how(LA.analyse(LA.voice.fix(l, st.lang), st.lang), l); }
+  function openBox() { if (st.edit) return; halt(); LA.listen.cancel(); editing(true); const b = $('ownText'); if (st.tab === 'own') { const line = item() && item().w, at = st.all.toLowerCase().indexOf((line || '').toLowerCase()); b.value = st.all; const p = at < 0 ? b.value.length : at + line.length; b.setSelectionRange(p, p); } else b.select(); bubble('Type or paste anything, then press "Practice this".'); typing(); }
+  function useOwn() { const t = $('ownText').value; if (!/[\p{L}\d]/u.test(t)) return bubble('Type a word first.'); if (st.tab === 'own') store.set('own.' + st.lang, t); st.tab = 'own'; st.all = t; st.own = splitOwn(LA.voice.fix(t, st.lang), st.ownMode); st.ownI = 0; $('ownText').blur(); halt(); draw(); window.scrollTo(0, 0); if (st.own.length) teach(); }
+  // everything needed while practicing fits on one screen: the picture takes the room that is left
+  let fitN = 0; function fit() { if (!fitN) fitN = requestAnimationFrame(() => { fitN = 0; const b = $('ownText'), v = window.visualViewport, H = v ? v.height * v.scale : innerHeight, foot = document.querySelector('footer'), room = Math.floor(H - document.querySelector('header').offsetHeight - foot.offsetHeight); document.body.classList.toggle('tight', st.edit && room < 430 && innerWidth < 900);
+    const have = room - (innerWidth >= 900 && innerHeight > 520 ? 122 : 0), F = $('first'); F.style.setProperty('--room', have + 'px');
+    for (const k of ['', 'c1', 'c2', 'c3']) { F.className = k; b.style.height = 'auto'; b.style.height = Math.min(b.scrollHeight + 3, st.edit ? Math.max(76, room * .4) : 120) + 'px'; if (F.offsetHeight <= have + 1) break; } /* a long line gets smaller letters until all of it fits */ const g = $('stage'); g.classList.toggle('side', g.clientWidth > g.clientHeight * 1.15); }); }
+  addEventListener('resize', fit); if (window.visualViewport) visualViewport.addEventListener('resize', fit);
 
   /* ---------- buttons ---------- */
-  function view(v) { st.view = v; $('person').hidden = v === 'inside'; if (face.close) face.close(v === 'lips' || v === 'both'); $('inside').hidden = v !== 'inside' && v !== 'both'; $('stage').classList.toggle('whole', v === 'person'); $('stage').classList.toggle('both', v === 'both'); $('cue').classList.remove('on'); $('views').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
+  function view(v) { st.view = v; $('person').hidden = v === 'inside'; if (face.close) face.close(v === 'lips' || v === 'both'); $('inside').hidden = v !== 'inside' && v !== 'both'; $('stage').classList.toggle('whole', v === 'person'); $('stage').classList.toggle('both', v === 'both'); fit(); $('cue').classList.remove('on'); $('views').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
   function speed(s) { st.speed = s; $('speeds').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.s === s)); }
   function ownMode(m) { st.ownMode = m; store.set('ownMode', m); $('ownMode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); }
-  function ownLoad() { $('ownText').value = store.get('own.' + st.lang, L().sample); st.own = []; st.ownI = 0; }
+function ownLoad() { st.all = store.get('own.' + st.lang, L().sample); st.own = splitOwn(LA.voice.fix(st.all, st.lang), st.ownMode); st.ownI = 0; }
   $('lang').innerHTML = langs.map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('');
   $('lang').onchange = e => { halt(); st.lang = e.target.value; store.set('lang', st.lang); st.lesson = st.i = 0; cur = null; ownLoad(); draw(); };
   $('lesson').onchange = e => { halt(); st.lesson = +e.target.value; st.i = 0; draw(); teach(); };
-  $('tabLessons').onclick = () => { halt(); st.tab = 'lessons'; draw(); }; $('tabOwn').onclick = () => { halt(); st.tab = 'own'; draw(); };
+  $('tabLessons').onclick = () => { halt(); st.tab = 'lessons'; draw(); }; $('tabOwn').onclick = () => { halt(); st.tab = 'own'; draw(); fit(); };
   $('views').onclick = e => e.target.dataset.v && view(e.target.dataset.v);
-  $('speeds').onclick = e => { if (e.target.dataset.s) { speed(+e.target.dataset.s); play(cur.text, st.lang); } };
-  $('ownMode').onclick = e => { if (e.target.dataset.m) { ownMode(e.target.dataset.m); if (st.own.length) useOwn(); } }; $('ownGo').onclick = useOwn;
+  $('speeds').onclick = e => { if (e.target.dataset.s) { speed(+e.target.dataset.s); st.tab === 'own' && item() ? repeat() : cur && play(cur.text, st.lang); } };
+  $('ownMode').onclick = e => { if (e.target.dataset.m) { ownMode(e.target.dataset.m); typing(); } }; $('ownGo').onclick = useOwn; $('change').onclick = () => { openBox(); $('ownText').focus(); };
+  $('ownText').onfocus = openBox; $('ownText').oninput = typing; $('ownText').onkeyup = $('ownText').onclick = () => st.edit && typing(); $('ownText').onkeydown = e => { if (e.key === 'Escape' && items().length) { e.target.blur(); draw(); } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) useOwn(); };
+  document.addEventListener('visibilitychange', () => document.hidden && halt()); addEventListener('pagehide', halt);
   $('sounds').onclick = e => { const b = e.target.closest('button'); if (b) { if (st.view === 'person') view('inside'); hold(+b.dataset.i); } };
   $('scrub').oninput = e => { halt(); const t = e.target.value / 1000 * cur.tl.total, i = LA.segAt(cur.tl, Math.min(t, cur.tl.total - 1)); cur.held = i < 0 ? undefined : i; show(cur, t); };
   const step = d => { let i = cur.held === undefined ? (d > 0 ? -1 : cur.tl.segs.length) : cur.held; do i += d; while (cur.tl.segs[i] && (cur.tl.segs[i].p === '_' || (cur.tl.segs[i].x && cur.tl.segs[i].x.gem))); if (cur.tl.segs[i]) hold(i); };
   $('prevS').onclick = () => step(-1); $('nextS').onclick = () => step(1);
-  $('hear').onclick = () => { const it = item(); if (it) { bubble(it.en ? `${it.w} — ${it.en}` : it.w); play(it.w, st.lang); } };
+  $('hear').onclick = () => { const it = item(); if (it && st.tab === 'own') loop ? (halt(), bubble('Stopped. Press Repeat to hear it again.')) : repeat(); else if (it) { bubble(it.en ? `${it.w} — ${it.en}` : it.w); play(it.w, st.lang); } };
   $('speak').onclick = () => busy ? ($('speak').lastChild.textContent = 'Stopping…', LA.listen.stop()) : item() && speak(item().w); $('next').onclick = () => move(1); $('back').onclick = () => move(-1);
   $('card').onclick = e => { const b = e.target.closest('[data-w]'); if (!b) return; const an = LA.analyse(b.dataset.t, st.lang), w = an.words[+b.dataset.w]; const s = b.dataset.s;
     // a tapped piece: she says the whole word, then stops on that piece's vowel to show it
     play(w.text, st.lang, { speed: st.speed }).then(ok => { if (!ok || s === undefined) return; setCur(b.dataset.t); const i = cur.tl.segs.findIndex(q => q.w === +b.dataset.w && q.s === +s && LA.PHONES[q.p].type === 'vowel'); if (i >= 0) hold(i); }); };
   LA.app = { st, play, speak, result, show, hold, view, speed, draw, splitOwn, get cur() { return cur; }, get clock() { return clock; } };
 
-  view(Q.get('view') || 'both'); speed(1); ownMode(st.ownMode); ownLoad(); draw(); bubble('Hi, I\'m Sofia. Press "Hear it" and say the word after me.'); requestAnimationFrame(frame);
+  view(Q.get('view') || 'both'); speed(1); ownMode(st.ownMode); ownLoad(); draw(); bubble('Press "Hear it" and say the word after me.'); fit(); requestAnimationFrame(frame);
 })();

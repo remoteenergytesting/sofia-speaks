@@ -46,10 +46,10 @@
   add('_',  { type:'pause', jaw:0, open:0, ton:'rest', velum:1, voice:0, dur:200, name:'rest' });
   // vowels
   add('a', { type:'vowel', jaw:.8, open:.85, ton:'a', dur:115, like:'"ah" in father', tip:'Drop your jaw wide open. Tongue lies low and flat. Lips relaxed.' });
-  add('e', { type:'vowel', jaw:.36, open:.43, spread:.8, ton:'e', dur:105, like:'"e" in they, but short and steady', tip:'Half-open mouth, slight smile. Hold it still: do not slide into "ee" at the end.' });
+  add('e', { type:'vowel', jaw:.42, open:.5, spread:.7, ton:'e', dur:105, like:'"e" in they, but short and steady', tip:'Half-open mouth, slight smile. Hold it still: do not slide into "ee" at the end.' });
   add('ɛ', { type:'vowel', jaw:.56, open:.64, spread:.3, ton:'E', dur:110, like:'"e" in bet', tip:'Open a bit more than for the closed "e". Tongue forward and mid-low.' });
   add('i', { type:'vowel', jaw:.13, open:.26, spread:.83, ton:'i', dur:100, like:'"ee" in see', tip:'Smile. Tongue high and forward, close to the roof but not touching.' });
-  add('o', { type:'vowel', jaw:.42, open:.5, round:.75, ton:'o', dur:105, like:'"o" in so, but short and steady', tip:'Round your lips and hold them. Do not slide into "oo" at the end.' });
+  add('o', { type:'vowel', jaw:.36, open:.42, round:.78, ton:'o', dur:105, like:'"o" in so, but short and steady', tip:'Round your lips and hold them. Do not slide into "oo" at the end.' });
   add('ɔ', { type:'vowel', jaw:.58, open:.66, round:.55, ton:'O', dur:110, like:'"aw" in law', tip:'Rounded lips, but open wider than for the closed "o".' });
   add('u', { type:'vowel', jaw:.18, open:.26, round:1, ton:'u', dur:100, like:'"oo" in food', tip:'Push your lips into a small tight circle. Tongue pulled back and high.' });
   // glides
