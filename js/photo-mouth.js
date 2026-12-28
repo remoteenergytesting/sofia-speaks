@@ -35,7 +35,8 @@
         if(p.y>U-H&&p.y<E)p.y=U-H+(p.y-(U-H))*H/(H+E-U);else if(p.y>=E&&p.y<L)p.y=L-(L-p.y)*(L-U)/max(L-E,.4);
         else if(p.y>=L&&p.y<L+12.)p.y=p.y+lid.y*2.6*(1.-x)*m*(1.-(p.y-L)/12.);}
       return vec2((p.x+10.)/410.,(p.y-10.)/410.);}
-    void main(){if(front>1.5){vec4 s;if(uv.y<.26){vec2 h=vec2(0.,.00028);s=.25*(texture2D(t0,eye(uv-1.5*h))+texture2D(t0,eye(uv-.5*h))+texture2D(t0,eye(uv+.5*h))+texture2D(t0,eye(uv+1.5*h)));if(lid.x+lid.y+abs(lid.z)<.01)s=texture2D(t0,uv);}else s=texture2D(t0,uv,mb);gl_FragColor=vec4(s.rgb*s.a,s.a);return;}vec3 c=texture2D(t0,uv,mb).rgb;if(front<.5){gl_FragColor=vec4(c,1.);return;}float k=texture2D(t1,uv,mb).r;gl_FragColor=vec4(c*k,k);}`;
+    void main(){if(front>1.5){vec2 h=vec2(0.,.00028);vec4 s=texture2D(t0,uv,mb),e=.25*(texture2D(t0,eye(uv-1.5*h))+texture2D(t0,eye(uv-.5*h))+texture2D(t0,eye(uv+.5*h))+texture2D(t0,eye(uv+1.5*h))); // read before choosing: a picture read inside a per-pixel "if" leaves a thin stray line along its edge
+      if(uv.y<.26&&lid.x+lid.y+abs(lid.z)>=.01)s=e;gl_FragColor=vec4(s.rgb*s.a,s.a);return;}vec3 c=texture2D(t0,uv,mb).rgb;if(front<.5){gl_FragColor=vec4(c,1.);return;}float k=texture2D(t1,uv,mb).r;gl_FragColor=vec4(c*k,k);}`;
   // tongue: s = along it, d = depth under the surface; press = how hard it is against the roof here
   const VT = `precision highp float;attribute vec2 p,t;attribute vec4 e;uniform vec4 view,hd;uniform vec2 shift;varying vec2 uv;varying vec4 k;vec2 hm(vec2 q){vec2 d=q-vec2(330.,430.);float c=cos(hd.x),s=sin(hd.x);return vec2(330.+(d.x*c-d.y*s)*hd.w+hd.y,430.+d.x*s+d.y*c+hd.z);}void main(){uv=t;k=e;vec2 q=hm(p+shift);gl_Position=vec4((q.x-view.x)/view.z*2.-1.,1.-(q.y-view.y)/view.w*2.,0.,1.);}`;
   const FT = `precision highp float;varying vec2 uv;varying vec4 k;uniform sampler2D t0;uniform float mode;
