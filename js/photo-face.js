@@ -24,13 +24,13 @@
     void main(){sh=s;b=a.zw;k01=u01;k23=u23;k45=u45;k67=u67;ev=e;gl_Position=vec4((a.x-view.x)/view.z*2.-1.,1.-(a.y-view.y)/view.w*2.,0.,1.);}`;
   const FS = `precision highp float;varying vec2 b;varying vec4 k01,k23,k45,k67;varying vec4 ev;varying float sh;uniform sampler2D base,mouths,blink,grain;uniform float pores;uniform vec4 w0,w1;uniform vec2 bw;uniform float lod,det,sb;
     void main(){vec3 c=texture2D(base,b,lod).rgb,cb=c;if(det>.01)cb=texture2D(base,b,sb).rgb;float s=dot(w0,vec4(1.))+dot(w1,vec4(1.));
-      if(s>.001&&ev.x>.001){vec3 m=(texture2D(mouths,k01.xy,lod).rgb*w0.x+texture2D(mouths,k01.zw,lod).rgb*w0.y+texture2D(mouths,k23.xy,lod).rgb*w0.z+texture2D(mouths,k23.zw,lod).rgb*w0.w+texture2D(mouths,k45.xy,lod).rgb*w1.x+texture2D(mouths,k45.zw,lod).rgb*w1.y+texture2D(mouths,k67.xy,lod).rgb*w1.z+texture2D(mouths,k67.zw,lod).rgb*w1.w)/s;c=mix(c,m,ev.x*min(s,1.));if(det>.01){vec3 mb=(texture2D(mouths,k01.xy,sb).rgb*w0.x+texture2D(mouths,k01.zw,sb).rgb*w0.y+texture2D(mouths,k23.xy,sb).rgb*w0.z+texture2D(mouths,k23.zw,sb).rgb*w0.w+texture2D(mouths,k45.xy,sb).rgb*w1.x+texture2D(mouths,k45.zw,sb).rgb*w1.y+texture2D(mouths,k67.xy,sb).rgb*w1.z+texture2D(mouths,k67.zw,sb).rgb*w1.w)/s;cb=mix(cb,mb,ev.x*min(s,1.));}}
-      if(det>.01)c=clamp(c+det*.75*clamp(c-cb,-.16,.16),0.,1.); // close up: the picture's own fine detail brought out
+      if(s>.001&&ev.x>.001){vec3 m=(texture2D(mouths,k01.xy,lod).rgb*w0.x+texture2D(mouths,k01.zw,lod).rgb*w0.y+texture2D(mouths,k23.xy,lod).rgb*w0.z+texture2D(mouths,k23.zw,lod).rgb*w0.w+texture2D(mouths,k45.xy,lod).rgb*w1.x+texture2D(mouths,k45.zw,lod).rgb*w1.y+texture2D(mouths,k67.xy,lod).rgb*w1.z+texture2D(mouths,k67.zw,lod).rgb*w1.w)/s;c=mix(c,m,ev.x*min(s,1.));if(det>.01){vec3 mb=(texture2D(mouths,k01.xy,sb+1.3).rgb*w0.x+texture2D(mouths,k01.zw,sb+1.3).rgb*w0.y+texture2D(mouths,k23.xy,sb+1.3).rgb*w0.z+texture2D(mouths,k23.zw,sb+1.3).rgb*w0.w+texture2D(mouths,k45.xy,sb+1.3).rgb*w1.x+texture2D(mouths,k45.zw,sb+1.3).rgb*w1.y+texture2D(mouths,k67.xy,sb+1.3).rgb*w1.z+texture2D(mouths,k67.zw,sb+1.3).rgb*w1.w)/s;cb=mix(cb,mb,ev.x*min(s,1.));}}
+      if(det>.01){float rb=(cb.r-cb.g)/max(cb.r,.05),lm=smoothstep(.3,.42,rb)*smoothstep(.2,.7,ev.x);c=clamp(c+det*.75*(1.-.75*smoothstep(.2,.8,ev.x))*clamp(c-cb,-.16,.16),0.,1.);c=mix(c,clamp(c,cb*.975,cb*1.25),.95*lm*det);} // close up: the picture's own fine detail brought out on her skin; on the lips the dark creases go, soft and smooth
       float bk=b.x<.505?bw.x:bw.y;if(bk>.001&&ev.y>.001)c=mix(c,texture2D(blink,ev.zw).rgb,ev.y*bk);
       // pores: fine texture fixed to her skin (it travels with it), only on skin, softer on the lips
       float lum=dot(c,vec3(.3,.59,.11)),red=(c.r-c.g)/max(c.r,.05),sk=smoothstep(.22,.42,lum)*smoothstep(.14,.24,red)*(1.-.65*smoothstep(.36,.46,red));vec3 g=texture2D(grain,b*8.).rgb-.5;c*=1.+pores*sk*(g.r*.105+(texture2D(grain,b.yx*3.1).g-.5)*.05);
       // close up: the fine creases of real lips, fanning out from the middle, finer than the picture holds
-      float lp=det*smoothstep(.33,.44,red)*smoothstep(.25,.75,ev.x);if(lp>.01){float v=b.y-.592,fx=(b.x-.5)*(1.-2.2*abs(v))+.012*sin(b.x*61.)*v*8.+(texture2D(grain,b*1.3).r-.5)*.004;float cr=.8*(texture2D(grain,vec2(fx*6.,b.y*6.5)).b-.5)+.55*(texture2D(grain,vec2(fx*13.+.3,b.y*11.)).b-.5);c*=1.+lp*cr*.27;c+=lp*max(cr,0.)*smoothstep(.5,.8,lum)*.2;}
+      float lp=det*smoothstep(.33,.44,red)*smoothstep(.25,.75,ev.x);if(lp>.01){float v=b.y-.592,fx=(b.x-.5)*(1.-2.2*abs(v))+.012*sin(b.x*61.)*v*8.+(texture2D(grain,b*1.3).r-.5)*.004;float cr=.8*(texture2D(grain,vec2(fx*6.,b.y*6.5)).b-.5)+.55*(texture2D(grain,vec2(fx*13.+.3,b.y*11.)).b-.5);c*=1.+lp*cr*.07;c+=lp*max(cr,0.)*smoothstep(.5,.8,lum)*.12;}
       gl_FragColor=vec4(c*(1.+sh*vec3(.85,1.,1.1)),1.);}`;
   const VI = `attribute vec2 p,t;uniform vec4 view;varying vec2 q,uv;void main(){q=p;uv=t;gl_Position=vec4((p.x-view.x)/view.z*2.-1.,1.-(p.y-view.y)/view.w*2.,0.,1.);}`;
   // inside of the mouth: kind 0 dark space, 1 pictures of teeth or tongue, 2 eyeball. lip = x centre, half width, top y at centre, top y at corner
@@ -103,7 +103,7 @@
       gl.viewport(0, 0, W, H); gl.clearColor(.937, .914, .843, 1); gl.clear(gl.COLOR_BUFFER_BIT);
       // frame: head and shoulders, face a little above the middle
       const asp = W / H, hh = Math.max(774, 460 / asp), vw = hh * asp, view = [515 - vw / 2, 0, vw, hh]; // her whole head: from just above her hair to just under her chin, with room for the widest ah; plain wall beside it
-      if (zoom > .002) { const hz = 235 / Math.min(1, asp), h2 = hh + (hz - hh) * zoom, w2 = h2 * asp, cy = view[1] + hh / 2 + (602 - view[1] - hh / 2) * zoom; view[0] = 512 + 6 * zoom - w2 / 2; view[1] = cy - h2 / 2; view[2] = w2; view[3] = h2; }
+      if (zoom > .002) { const hz = asp < .72 ? (165 + 70 * sm(.4, .72, asp)) / asp : 235 / Math.min(1, asp), h2 = hh + (hz - hh) * zoom, w2 = h2 * asp, cy = view[1] + hh / 2 + (602 - view[1] - hh / 2) * zoom; view[0] = 512 + 6 * zoom - w2 / 2; view[1] = cy - h2 / 2; view[2] = w2; view[3] = h2; }
       // blend: shape follows the weights, colour leans to the strongest picture so halfway frames stay sharp
       const w = LA.keyWeights(pose); { const used = Object.values(w).reduce((a, b) => a + b, 0); w.ee += clamp(C.grin, 0, 1) * .8 * Math.max(0, 1 - used); } // open smile, only when the mouth is free
       const all = KEYS.map(k => w[k]), idx = all.map((v, i) => i).filter(i => all[i] > .002).sort((a, b) => all[b] - all[a]).slice(0, 8), tot = idx.reduce((s, i) => s + all[i], 0), sq = idx.map(i => all[i] ** 1.9), sqs = sq.reduce((a, b) => a + b, 1e-9), cw = new Float32Array(8); idx.forEach((_, j) => cw[j] = sq[j] / sqs * Math.min(1, tot));
@@ -135,17 +135,17 @@
         const vx = view.slice(); vx[0] -= sx; vx[1] -= sy; gl.uniform4fv(P2.u('view'), vx); gl.uniform4f(P2.u('gaze'), ir[0], ir[1], C.gazeX * 7, C.gazeY * 4); quad(box(ir[0] - 55, ir[1] - 34, 110, 68), box(0, 0, 1, 1), 2, tex.base); });
       gl.uniform4fv(P2.u('view'), view); // teeth ride with the skull; the lower row rides with the jaw
       const hd = mv(pos[26], pos[27], 13, z[13]), sk = [hd[0] - pos[26], hd[1] - pos[27]];
-      const chin = idx.reduce((s, i) => s + D.chin[KEYS[i]] * all[i], 0), [sx, sy, sw, sh, th, ty] = D.inside, TH = sh * 2 + th * 4;
+      const chin = idx.reduce((s, i) => s + D.chin[KEYS[i]] * all[i], 0), [sx, sy, sw, sh, th, ty] = D.inside, TH = sh * 4; // four rows: upper teeth, lower teeth, underside and top of the tongue (tools/real_teeth.py)
       out = { gap, chin, weights: w, upperTeeth: 600 + sk[1], upperLip: tU[1], lowerLip: tL[1] };
       quad(box(c0[0] - 8, tU[1] - 30, c1[0] - c0[0] + 16, Math.max(gap, 0) + 60), box(0, 0, 1, 1), 0, tex.inside); // always something dark behind the lips, never the wall
       if (wide > .4) {
         // tongue: height and reach come from the same tongue points as the side view
-        const fr = pose.tongue[2], up = Math.min(1, w.tl + w.rr + w.th), hump = clamp((206 - fr[1]) / 46, 0, 1), lowJ = ((chin - 3) * 1.2 - 2) * (1 - w.ee) * (1 - w.f) + 7 * up, // ee: the rows meet
+        const fr = pose.tongue[2], up = Math.min(1, w.tl + w.rr + w.th), hump = clamp((206 - fr[1]) / 46, 0, 1), lowJ = ((chin - 3) * 1.2 - 2) * (1 - w.ee) * (1 - w.f) - 5 * w.ee + 7 * up, // ee: the rows meet
            slit = .42 + .58 * sm(3, 30, gap), dark = 1 - .8 * Math.min(1, pose.round) * (1 - .5 * sm(20, 60, gap)), sink = 30 * Math.min(1, pose.round) * sm(14, 40, gap) * (1 - Math.min(1, w.tl + w.rr + w.th));
         const tp = pose.tongue[0], fwd = clamp((156 - tp[0]) / 30, 0, 1), lift = clamp((222 - tp[1]) / 40, 0, 1), now = performance.now(), live = Math.sin(now / 210) * .6 + Math.sin(now / 137 + 1) * .4;
         const topY = 602 + (chin - 50) * .9 - hump * 10 - lift * 5, botY = 600 + lowJ + 16 + sk[1] + up * 26 + sink * 1.6, T0 = topY + sk[1] + up * 34 + sink * .5;
         out.tongueTop = T0; gl.uniform1f(P2.u('dim'), (.72 + .22 * fwd) * dark * (1 - .62 * sm(.02, .45, w.tl + w.rr))); // one tongue: as the tip lifts, the flat part behind it falls into shadow
-        const tongue = () => { LT.draw(pose, { cx, low: 605 + sk[1] + lowJ + sink * .6, k: Math.max(1.25, Math.min(2.1, (lowJ + 3) / (4 + pose.jaw * 28))), wide: sw * .43, lip: [cx, Math.abs(c1[0] - c0[0]) / 2, tU[1], (c0[1] + c1[1]) / 2], view, dark, time: now }); gl.enable(gl.BLEND); gl.useProgram(P2); }, between = w.th > .5; // for a soft d the tip comes over the lower teeth, otherwise it stays behind them
+        const tongue = () => { LT.draw(pose, { cx, low: 605 + sk[1] + lowJ + sink * .6, k: Math.max(1.25, Math.min(2.1, (lowJ + 3) / (4 + pose.jaw * 28))), wide: sw * .43, lip: [cx, Math.abs(c1[0] - c0[0]) / 2, tU[1], (c0[1] + c1[1]) / 2], view, dark, time: now, tex: tex.inside }); gl.enable(gl.BLEND); gl.useProgram(P2); }, between = w.th > .5; // for a soft d the tip comes over the lower teeth, otherwise it stays behind them
         if (!between) tongue();
         gl.uniform1f(P2.u('fade'), 1 - sm(.25, .7, w.f)); gl.uniform1f(P2.u('dim'), .94 * dark * slit); // through a thin slit teeth lie in shadow, never a pale line
         quad(box(sx + sk[0], sy + sk[1] + lowJ + sink, sw, sh), box(0, sh / TH, 1, sh / TH), 1, tex.inside); gl.uniform1f(P2.u('fade'), 1);
@@ -154,7 +154,7 @@
       rim(va, 4, 0, true); vk.forEach(a => rim(a, 4)); rim(shade, 1);
       // ---- layer 2: skin, with holes for eyes and mouth
       gl.disable(gl.BLEND); gl.useProgram(P1); gl.uniform4fv(P1.u('view'), view); gl.uniform1f(P1.u('lod'), 0); gl.uniform4fv(P1.u('w0'), cw.subarray(0, 4)); gl.uniform4fv(P1.u('w1'), cw.subarray(4)); gl.uniform2f(P1.u('bw'), sm(.04, .36, bkL), sm(.04, .36, bkR)); gl.bindBuffer(gl.ARRAY_BUFFER, bs); gl.bufferData(gl.ARRAY_BUFFER, shade, gl.DYNAMIC_DRAW); bind(P1, 's', bs, 1);
-      const px1 = cv.width / view[2]; gl.uniform1f(P1.u('pores'), 1); gl.uniform1f(P1.u('det'), sm(1.5, 3, px1)); gl.uniform1f(P1.u('sb'), Math.log2(Math.max(1, px1)) + 1.35); ['base', 'mouths', 'blink', 'grain'].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[t]); gl.uniform1i(P1.u(t), i); });
+      const px1 = cv.width / view[2]; gl.uniform1f(P1.u('pores'), 1); gl.uniform1f(P1.u('det'), sm(1.5, 3, px1)); gl.uniform1f(P1.u('sb'), Math.log2(Math.max(1, px1)) + 1.9); ['base', 'mouths', 'blink', 'grain'].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[t]); gl.uniform1i(P1.u(t), i); });
       gl.bindBuffer(gl.ARRAY_BUFFER, b0); gl.bufferData(gl.ARRAY_BUFFER, va, gl.DYNAMIC_DRAW); bind(P1, 'a', b0, 4); vk.forEach((a, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, bk[i]); gl.bufferData(gl.ARRAY_BUFFER, a, gl.DYNAMIC_DRAW); }); bind(P1, 'u01', bk[0], 4); bind(P1, 'u23', bk[1], 4); bind(P1, 'u45', bk[2], 4); bind(P1, 'u67', bk[3], 4); bind(P1, 'e', be, 4);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bi); gl.drawElements(gl.TRIANGLES, tri.length, gl.UNSIGNED_SHORT, 0);
       // ---- layer 4: the lashes of the upper lid. They ride down on its edge; first seen end-on and short, then longer, until they lie on the cheek side of the shut eye

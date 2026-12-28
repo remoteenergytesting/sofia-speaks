@@ -14,6 +14,18 @@
   // her recordings as plain sound, for LA.stretch
   const SR = 32000, AC = window.OfflineAudioContext || window.webkitOfflineAudioContext, made = new Map(), pcm = new Map();
   const sound = file => { if (!pcm.has(file)) { if (pcm.size > 80) pcm.delete(pcm.keys().next().value); const p = fetch(file).then(a => { if (!a.ok) throw 0; return a.arrayBuffer(); }).then(b => new Promise((ok, no) => { const q = new AC(1, SR, SR).decodeAudioData(b, ok, no); if (q && q.catch) q.catch(no); })).then(b => b.getChannelData(0)); pcm.set(file, p); p.catch(() => pcm.delete(file)); } return pcm.get(file); };
+  // the heavy part (laying her waves out again) runs in a helper thread; if that cannot be, the page does it itself as before
+  let W = null, wn = 0, wbad = false; const wq = new Map();
+  const aside = job => new Promise((ok, no) => { if (wbad || !window.Worker) return no();
+    try { if (!W) { W = new Worker('js/stretch-worker.js'); W.onmessage = e => { const q = wq.get(e.data.id); if (!q) return; wq.delete(e.data.id); clearTimeout(q.t); e.data.bad ? q.no() : q.ok(e.data); };
+        W.onerror = () => { wbad = true; wq.forEach(q => { clearTimeout(q.t); q.no(); }); wq.clear(); }; }
+      const id = ++wn; wq.set(id, { ok, no, t: setTimeout(() => { wq.delete(id); no(); }, 8000) }); W.postMessage(Object.assign({ id, sr: SR }, job)); }
+    catch (e) { no(); } });
+  // the words that come next in the lesson are fetched while this one is on screen, so they speak at once
+  const kept = []; const keep = f => { kept.push(f); while (kept.length > 160) { const o = kept.shift(), u = got[o]; delete got[o]; if (u) u.then(x => { if (/^blob:/.test(x) && A.src !== x) URL.revokeObjectURL(x); }).catch(() => {}); } };
+  let aheadT = 0; const ahead = (text, langId) => { clearTimeout(aheadT); aheadT = setTimeout(() => { try { const L = LA.languages[langId], k = V.key(text); if (!L || !L.lessons) return;
+    for (const l of L.lessons) { const i = l.items.findIndex(x => V.key(x.w || '') === k || V.key(x.s || '') === k); if (i < 0) continue;
+      const here = l.items[i]; [here.w, here.s].concat(...l.items.slice(i + 1, i + 5).map(x => [x.w, x.s])).forEach(t => { if (t && V.key(t) !== k) V.ready(t, langId, true); }); return; } } catch (e) {} }, 250); };
   const V = LA.voice = {
     muted: false,
     pick(langId) {
@@ -28,7 +40,7 @@
     /* Sofia's recordings: { text: [file, length ms, [start of each sound ms ..., end]] } */
     key: t => t.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/ +/g, ' ').trim(),
     rec(text, langId) { const R = (LA.recorded || {})[langId]; const r = R && R[V.key(text)]; return r ? { file: 'voices/' + langId + '/' + r[0] + '.m4a', ms: r[1], marks: r[2] } : null; },
-    ready(text, langId) { const r = V.rec(text, langId); if (r && !got[r.file]) got[r.file] = fetch(r.file).then(a => { if (!a.ok) throw 0; return a.blob(); }).then(b => URL.createObjectURL(b)).catch(() => { delete got[r.file]; return r.file; }); return r; },
+    ready(text, langId, quiet) { const r = V.rec(text, langId); if (!quiet) ahead(text, langId); if (r && !got[r.file]) keep(r.file); if (r && !got[r.file]) got[r.file] = fetch(r.file).then(a => { if (!a.ok) throw 0; return a.blob(); }).then(b => URL.createObjectURL(b)).catch(() => { delete got[r.file]; return r.file; }); return r; },
     /* Lines made on this device from her recordings: very slow ones, and new lines joined from words she recorded. Free, and kept after the first time. */
     find: (langId, t) => { const r = V.rec(t, langId); return r && { file: r.file, marks: r.marks }; },
     // the pieces of a line, or null if one of its words was never recorded
@@ -40,8 +52,9 @@
       const sm = pl[0].whole && ((LA.recordedSlow || {})[langId] || {})[V.key(text)], sk = [2.5, 5, 7.5].indexOf(slow);
       if (sm && sk >= 0 && sm[sk].length === tl.segs.length + 1) { const f = pl[0].rec.file.replace(/([^/]+)\.m4a$/, 'slow/$1-' + (sk + 1) + '.m4a'), m = fetch(f).then(a => { if (!a.ok) throw 0; return a.blob(); }).then(b => ({ url: URL.createObjectURL(b), marks: sm[sk] })); made.set(key, m); m.catch(() => { made.delete(key); delete LA.recordedSlow[langId][V.key(text)]; }); return m; }
       const m = Promise.all(pl.map(async p => { if (p.gap) return; p.x = await sound(p.rec.file); p.at = p.segs.map((s, i) => ({ p: s.p, a: Math.round(p.rec.marks[i] * SR / 1000), b: Math.round(p.rec.marks[i + 1] * SR / 1000) })); })).then(() => {
-        const r = pl[0].whole ? LA.stretch.make([{ x: pl[0].x, segs: pl[0].at }], SR, { slow }) : LA.stretch.line(pl, tl, an, SR, slow, /\?/.test(text) && !/(^|[¿ ])(qu[eé]|qui[eé]n|c[oó]mo|cu[aá]|d[oó]nde|ad[oó]nde)/i.test(text));
-        return { url: URL.createObjectURL(new Blob([LA.stretch.wav(r.y, SR)], { type: 'audio/wav' })), marks: r.marks }; });
+        const job = pl[0].whole ? { make: [[{ x: pl[0].x, segs: pl[0].at }], SR, { slow }] } : { line: [pl, tl, an, SR, slow, /\?/.test(text) && !/(^|[¿ ])(qu[eé]|qui[eé]n|c[oó]mo|cu[aá]|d[oó]nde|ad[oó]nde)/i.test(text)] };
+        const here = () => { const r = job.line ? LA.stretch.line(...job.line) : LA.stretch.make(...job.make); return { wav: LA.stretch.wav(r.y, SR), marks: r.marks }; };
+        return aside(job).catch(here).then(r => ({ url: URL.createObjectURL(new Blob([r.wav], { type: 'audio/wav' })), marks: r.marks })); });
       made.set(key, m); m.catch(() => made.delete(key)); if (made.size > 40) { const [k, old] = made.entries().next().value; made.delete(k); old.then(o => URL.revokeObjectURL(o.url)).catch(() => {}); } return m;
     },
     // "musica" typed without its accent: use the word she knows, if there is only one it can be

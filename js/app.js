@@ -57,14 +57,14 @@
   const quiet = () => { run++; clock = null; LA.voice.stop(); };
   let loop = 0; const loopShow = () => { if (st.tab === 'own') $('hear').textContent = loop ? 'Stop' : 'Repeat'; $('hear').classList.toggle('going', !!loop); };
   function halt() { const was = clock; loop = 0; loopShow(); quiet(); if (was && was.c === cur) { cur.held = undefined; show(cur, -400); } }
-  // my words: she says the line again and again, with a short pause, until Next, Back or Stop
-  async function repeat() { halt(); const it = item(), my = loop = performance.now(); if (!it) return; loopShow(); bubble(st.own.length > 1 ? `Repeats until you press Next ${st.ownMode}.` : 'Repeats until you press Stop.');
-    while (loop === my && await play(it.w, st.lang) && loop === my) await new Promise(z => setTimeout(z, 1100)); if (loop === my) { loop = 0; loopShow(); } }
+  // my words: she says the line again and again, with hardly a breath between (under half a second), until Next, Back or Stop
+  async function repeat() { halt(); const it = item(), my = loop = performance.now(); if (!it) return; loopShow(); bubble(st.own.length > 1 ? 'Repeats until you press Next.' : 'Repeats until you press Stop.');
+    for (let n = 0; loop === my && await play(it.w, st.lang, { again: n++ > 0, loop: true }) && loop === my;) await new Promise(z => setTimeout(z, 50)); if (loop === my) { loop = 0; loopShow(); } }
   const slowBy = v => v > .9 ? 1 : v > .3 ? 2.5 : v > .15 ? 5 : 7.5; // Slow is what "Slowest" was before; Slower takes 2 times as long as that, Slowest 3 times
   const calKey = (lang, rate, n) => { const v = LA.voice.pick(lang); return 'cal3.' + (v ? v.name : 'none') + '.' + rate + (n < 2 ? '.one' : ''); };
   // say something and move the mouth with it. Resolves true if it ran to the end.
   async function play(text, lang, o = {}) {
-    const mouth = shown; quiet(); const me = run; if (LA.listen.tail) { await Promise.race([LA.listen.tail, new Promise(z => setTimeout(z, LA.listen.idleOpen ? 300 : 3000))]); if (me !== run) return false; } // the microphone is still closing
+    const mouth = shown, ready = o.again ? 200 : 330; quiet(); const me = run; if (LA.listen.tail) { await Promise.race([LA.listen.tail, new Promise(z => setTimeout(z, LA.listen.idleOpen ? 300 : 3000))]); if (me !== run) return false; } // the microphone is still closing
     const c = lang === 'en' ? load(text, 'en') : setCur(text); lastMark = -2;
     { const q = c.tl.segs[0], end = q ? q.t0 + Math.min(40, (q.t1 - q.t0) / 2) : 0; lead = q && mouth && far(mouth, LA.pose('_')) ? { run: me, a: mouth, to: LA.poseAt(c.K, end), t0: null, end } : null; }
     const speed = o.speed || (lang === 'en' ? 1 : st.speed);
@@ -76,9 +76,9 @@
     const marks = rec && rec.marks;
     if (rec && marks.length === S.length + 1) { // her own voice: every mouth shape sits on the moment its sound is heard
       const curve = LA.way(marks, c.tl); let at = 0, want = 0;
-      const p0 = performance.now(); clock = { c, pos: n => Math.min(curve(0), n - p0 - 330 + Math.min(0, curve(0))) }; await new Promise(z => setTimeout(z, 330)); if (me !== run) return false;
+      const p0 = performance.now(); clock = { c, pos: n => Math.min(curve(0), n - p0 - ready + Math.min(0, curve(0))) }; await new Promise(z => setTimeout(z, ready)); if (me !== run) return false;
       const r = await LA.voice.sayRec(rec, { rate, start: (_, ms = 0) => { if (me === run) { at = want = performance.now() - ms / rate; let ln = performance.now(); clock = { c, pos: n => { const g = Math.max(0, Math.min(50, n - ln)); ln = Math.max(ln, n); at += Math.max(-.12 * g, Math.min(.12 * g, want - at)); return curve((n - at) * rate); }, near: ms => curve((performance.now() - at + ms) * rate), f: LA.ease(slow), end() {} }; } }, at: ms => { const w = performance.now() - ms / rate; if (Math.abs(w - at) > 30) want = w; if (w - at > 260) at = w; } });
-      if (me !== run) return false; if (r.spoken) { while (clock && me === run) await new Promise(z => setTimeout(z, 30)); return me === run; }
+      if (me !== run) return false; if (r.spoken) { while (clock && me === run && !o.loop) await new Promise(z => setTimeout(z, 30)); return me === run; }
     }
     // always the whole word, never cut into pieces: a piece said alone ("ho" ... "la") is not how anybody says it
     // this device's own voice, only for words Sofia never recorded. Its timing is a good guess: how long each sound usually lasts, corrected at every word it reports
@@ -86,7 +86,7 @@
     const N = LA.natural(c.tl, c.an), end = N[N.length - 1], NX = N.map(v => v * .8 / rate), C0 = LA.way(NX, c.tl), C = x => C0(x * .8 / rate), k = calKey(lang, rate, c.an.words.length), scale = store.get(k, .8 / rate), T0 = { at: 0 }, total = end * scale;
     let finish; const visual = new Promise(r => finish = r);
     const startClock = () => { T0.at = performance.now(); clock = { c, pos: n => C((n - T0.at) / scale), near: ms => C((performance.now() - T0.at + ms) / scale), f: LA.ease(slow), end: finish }; };
-    if (short) { const p0 = performance.now(); clock = { c, pos: n => Math.min(0, n - p0 - 330) }; await new Promise(z => setTimeout(z, 380)); if (me !== run) return false; } // first shape before the voice
+    if (short) { const p0 = performance.now(); clock = { c, pos: n => Math.min(0, n - p0 - ready) }; await new Promise(z => setTimeout(z, ready + 50)); if (me !== run) return false; } // first shape before the voice
     const r = await LA.voice.say(text, lang, { rate, start: (ok, why) => { if (me === run) { startClock(); if (!ok && !why && lang !== 'en') noVoice(); } }, word: ch => {
       if (me !== run || !clock) return; const w = c.an.words.find(w => ch >= w.start && ch < w.end); const q = w ? S.findIndex(s => s.w === c.an.words.indexOf(w)) : -1; if (q > 0) { const at = performance.now() - N[q] * scale; if (Math.abs(at - T0.at) > 25) from = null; T0.at = at; } } });
     if (me !== run) return false;
@@ -117,9 +117,9 @@
     $('lesson').innerHTML = [...topics].map(([g, o]) => `<optgroup label="${esc(g)}">${o}</optgroup>`).join(''); $('lesson').value = st.lesson;
     const it = item(); $('result').innerHTML = ''; st.target = 'word'; editing(!it);
     ['hear','speak','next','back'].forEach(b => $(b).disabled = !it); $('pops').hidden = !it; $('next').classList.toggle('main', own); $('speak').classList.toggle('main', !own); $('hear').textContent = 'Hear it'; loopShow();
-    if (!it) { $('sounds').innerHTML = ''; $('ownText').value = st.all; pop(); $('count').textContent = ''; $('next').textContent = `Next ${what} ›`; bubble('Type or paste anything, then press "Practice this".'); typing(); return; }
+    if (!it) { $('sounds').innerHTML = ''; $('ownText').value = st.all; pop(); $('count').textContent = ''; $('next').textContent = 'Next'; bubble('Type or paste anything, then press "Practice this".'); typing(); return; }
     const last = idx() === items().length - 1; if (open === 'result') pop(); $('count').textContent = (own ? what[0].toUpperCase() + what.slice(1) + ' ' : '') + `${idx() + 1} of ${items().length}`; $('back').disabled = idx() === 0;
-    $('next').textContent = last && !own ? 'Next lesson ›' : last && items().length > 1 ? 'Start over' : own ? `Next ${what} ›` : 'Next ›'; $('next').disabled = items().length < 2;
+    $('next').textContent = last && own && items().length > 1 ? 'Start over' : 'Next'; $('next').setAttribute('aria-label', last && !own ? 'Next lesson' : last && items().length > 1 ? 'Start over' : own ? `Next ${what}` : 'Next'); $('next').disabled = items().length < 2;
     setCur(it.w); const an = cur.an, long = it.w.length > 22, guessed = an.words.some(w => w.guessed);
     $('card').innerHTML = `${it.en ? `<div class="en">${esc(it.en)}</div>` : ''}<p class="w${long ? ' long' : ''}" lang="${st.lang}">${esc(it.w)}</p>
       <div class="syl" lang="${st.lang}">${an.words.map((w, wi) => '<span>' + w.syls.map((s, si) => `<button class="${s.stress && w.syls.length > 1 ? 'st' : ''}" data-t="${esc(it.w)}" data-w="${wi}" data-s="${si}">${esc(s.text)}</button>`).join('') + '</span>').join('')}</div>

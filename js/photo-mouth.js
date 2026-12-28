@@ -66,7 +66,7 @@
   LA.PhotoMouth = function (el, onready) {
     const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'; const gl = cv.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: !!LA.keepPixels }); if (!gl) return null;
     const prog = (v, f) => { const p = gl.createProgram(); [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].forEach(([t, s]) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(x)); gl.attachShader(p, x); }); gl.linkProgram(p); p.u = n => p[n] ?? (p[n] = gl.getUniformLocation(p, n)); return p; };
-    let P, Q, U; try { P = prog(VS, FS); Q = prog(VT, FT); U = prog(VT, FU); } catch (e) { console.warn(e.message); return null; }
+    let P, Q, U, O; try { P = prog(VS, FS); O = prog(VT, `precision highp float;varying vec2 uv;varying vec4 k;uniform sampler2D t0;void main(){gl_FragColor=vec4(texture2D(t0,uv).rgb,1.);}`); Q = prog(VT, FT); U = prog(VT, FU); } catch (e) { console.warn(e.message); return null; }
     // the head: a net of small pieces, finer around the lips
     const line = (a, b, f0, f1, big, small) => { const o = []; for (let v = a; v < b;) { o.push(v); v += v >= f0 && v < f1 ? small : big; } o.push(b); return o; }, span = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / n);
     const X = line(-10, 400, 56, 126, 9, 2), pts = [], ix = []; // the rows follow the edges of the lips, so they part and meet exactly there
@@ -74,12 +74,13 @@
     // far past the picture's left edge the plain background goes on
     X.unshift(-420); X.push(460); { const R = X.map(rows); for (let j = 0; j < NY; j++) X.forEach((x, i) => pts.push(x, R[i][j])); } for (let j = 0; j < NY - 1; j++) for (let i = 0; i < X.length - 1; i++) { const a = j * X.length + i; ix.push(a, a + 1, a + X.length, a + 1, a + X.length + 1, a + X.length); }
     const buf = (d, t = gl.ARRAY_BUFFER, u = gl.STATIC_DRAW) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, u); return b; };
+    const TOP = buf(new Float32Array([-10, 10 - 480 / 2048 * 410, 0, 0, 400, 10 - 480 / 2048 * 410, 1, 0, -10, 12, 0, (480 + 2 * 2048 / 410) / 512, 400, 12, 1, (480 + 2 * 2048 / 410) / 512])); // her forehead and hair above the picture (tall narrow windows)
     const HB = buf(new Float32Array(pts)), HI = buf(new Uint16Array(ix), gl.ELEMENT_ARRAY_BUFFER);
     const NU = 72, NV = 14, W = NU + 1, TB = gl.createBuffer(), ti = []; for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = j * W + i; ti.push(a, a + 1, a + W, a + 1, a + W + 1, a + W); } const TI = buf(new Uint16Array(ti), gl.ELEMENT_ARRAY_BUFFER), TV = new Float32Array(W * (NV + 1) * 8), FN = 14, FV = new Float32Array((FN + 1) * (FN + 1) * 8), fi = []; for (let j = 0; j < FN; j++) for (let i = 0; i < FN; i++) { const a = j * (FN + 1) + i; fi.push(a, a + 1, a + FN + 1, a + 1, a + FN + 2, a + FN + 1); } const FI = buf(new Uint16Array(fi), gl.ELEMENT_ARRAY_BUFFER), FB = gl.createBuffer();
     let rest = null, ready = 0, lost = false; const tex = {};
     const load = (n, u) => new Promise((ok, no) => { const i = new Image(); i.decoding = 'async'; i.onload = () => { const t = gl.createTexture(); tex[n] = t; gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, i); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); ok(); }; i.onerror = no; i.src = u; });
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; ready = 0; onready(false); });
-    Promise.all(['head', 'front', 'tongue', 'face', 'lash'].map(n => load(n, 'faces/side/' + n + (n === 'lash' ? '.png' : '.webp')))).then(() => { if (!lost) { ready = 1; onready(true); } }, () => { cv.remove(); });
+    Promise.all(['head', 'front', 'tongue', 'face', 'lash', 'top'].map(n => load(n, 'faces/side/' + n + (n === 'lash' ? '.png' : '.webp')))).then(() => { if (!lost) { ready = 1; onready(true); } }, () => { cv.remove(); });
     /* the outline of the tongue as two matched lines: the surface from the tip to the root, and what lies under each place */
     const along = (L, n) => { const d = [0]; for (let i = 1; i < L.length; i++) d.push(d[i-1] + Math.hypot(L[i][0] - L[i-1][0], L[i][1] - L[i-1][1])); const o = []; let k = 0; for (let i = 0; i <= n; i++) { const s = d[d.length-1] * i / n; while (k < L.length - 2 && d[k+1] < s) k++; const f = (s - d[k]) / (d[k+1] - d[k] || 1); o.push([L[k][0] + (L[k+1][0] - L[k][0]) * f, L[k][1] + (L[k+1][1] - L[k][1]) * f]); } return o; };
     const bez = (a, b, c, d, n) => Array.from({ length: n }, (_, i) => { const t = (i + 1) / n, u = 1 - t; return [0, 1].map(k => u*u*u*a[k] + 3*u*u*t*b[k] + 3*u*t*t*c[k] + t*t*t*d[k]); });
@@ -115,6 +116,7 @@
         gl.uniform1f(Q.u('mode'), 1); gl.uniform2f(Q.u('shift'), 3, 5); gl.drawElements(gl.TRIANGLES, ti.length, gl.UNSIGNED_SHORT, 0); gl.uniform1f(Q.u('mode'), 0); gl.uniform2f(Q.u('shift'), 0, 0); gl.drawElements(gl.TRIANGLES, ti.length, gl.UNSIGNED_SHORT, 0);
         head(1);
         head(2); // her skin, with the opening in it: it lies still while the soft roof and the throat move under it
+        if (view[1] < 16) { gl.useProgram(O); gl.uniform4fv(O.u('view'), view); gl.uniform4fv(O.u('hd'), hv); gl.uniform2f(O.u('shift'), 0, 0); gl.uniform1i(O.u('t0'), 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex.top); for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i); gl.bindBuffer(gl.ARRAY_BUFFER, TOP); [['p', 0], ['t', 8]].forEach(([n, o]) => { const l = gl.getAttribLocation(O, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 16, o); }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
       } };
   };
 })();
