@@ -34,13 +34,13 @@
       gl_FragColor=vec4(c*(1.+sh*vec3(.85,1.,1.1)),1.);}`;
   const VI = `attribute vec2 p,t;uniform vec4 view;varying vec2 q,uv;void main(){q=p;uv=t;gl_Position=vec4((p.x-view.x)/view.z*2.-1.,1.-(p.y-view.y)/view.w*2.,0.,1.);}`;
   // inside of the mouth: kind 0 dark space, 1 pictures of teeth or tongue, 2 eyeball. lip = x centre, half width, top y at centre, top y at corner
-  const FI = `precision highp float;varying vec2 q,uv;uniform sampler2D tex;uniform vec4 lip,lip2,gaze;uniform float kind,lift,dim,fade;
+  const FI = `precision highp float;varying vec2 q,uv;uniform sampler2D tex;uniform vec4 lip,lip2,gaze;uniform float kind,lift,dim,fade,clear,row;
     void main(){float x=(q.x-lip.x)/max(lip.y,1.),top=mix(lip.z,lip.w,x*x),bot=mix(lip2.x,lip.w,x*x);
       if(kind>1.5){vec2 d=(q-gaze.xy);float f=1.-smoothstep(9.,30.,length(d*vec2(1.,1.25)));vec4 c=texture2D(tex,(q-gaze.zw*f)/1024.);gl_FragColor=vec4(c.rgb,1.);return;}
-      float sh=mix(.42,1.,smoothstep(-1.,9.,q.y-top))*(1.-.62*smoothstep(.45,1.05,abs(x)));
+      float sh=mix(mix(.42,.84,clear),1.,smoothstep(-1.,mix(9.,5.,clear),q.y-top))*(1.-mix(.62,.5,clear)*smoothstep(.45,1.05,abs(x)));
       if(kind<.5){float r=smoothstep(0.,1.,length(vec2(x,(q.y-mix(top,bot,.35))/max(bot-top,14.)*1.5)));gl_FragColor=vec4(mix(vec3(.05,.018,.018),vec3(.19,.075,.07),r)*mix(.8,1.,sh),1.);return;}
       vec4 c=texture2D(tex,uv);vec3 g=c.rgb/max(c.a,.004)*sh*dim*mix(vec3(1.16,.9,.82),vec3(1.),smoothstep(.2,.95,sh));if(lift>.0){float v=clamp((uv.y-.48)/.5,0.,1.);g=mix(g,g*vec3(1.06,.86,.86)+vec3(.05,.0,.0)*(1.-v),lift*.6);}
-      gl_FragColor=vec4(g,1.)*c.a*fade;}`;
+      gl_FragColor=vec4(g,1.)*c.a*fade*(1.-row*smoothstep(.58,.66,abs(x)));}`;
 
   LA.PhotoFace = function (el) {
     const D = LA.SOFIA; if (!D) return null;
@@ -148,8 +148,9 @@
         const tongue = () => { LT.draw(pose, { cx, low: 605 + sk[1] + lowJ + sink * .6, k: Math.max(1.25, Math.min(2.1, (lowJ + 3) / (4 + pose.jaw * 28))), wide: sw * .43, lip: [cx, Math.abs(c1[0] - c0[0]) / 2, tU[1], (c0[1] + c1[1]) / 2], view, dark, time: now, tex: tex.inside }); gl.enable(gl.BLEND); gl.useProgram(P2); }, between = w.th > .5; // for a soft d the tip comes over the lower teeth, otherwise it stays behind them
         if (!between) tongue();
         gl.uniform1f(P2.u('fade'), 1 - sm(.25, .7, w.f)); gl.uniform1f(P2.u('dim'), .94 * dark * slit); // through a thin slit teeth lie in shadow, never a pale line
-        quad(box(sx + sk[0], sy + sk[1] + lowJ + sink, sw, sh), box(0, sh / TH, 1, sh / TH), 1, tex.inside); gl.uniform1f(P2.u('fade'), 1);
-        if (between) tongue(); gl.uniform1f(P2.u('dim'), slit * Math.max(.45, dark) * (1 - .85 * sm(.3, .9, w.oo))); quad(box(sx + sk[0], sy + sk[1], sw, sh), box(0, 0, 1, sh / TH), 1, tex.inside);
+        gl.uniform1f(P2.u('row'), 1); quad(box(sx + sk[0], sy + sk[1] + lowJ + sink, sw, sh), box(0, sh / TH, 1, sh / TH), 1, tex.inside); gl.uniform1f(P2.u('row'), 0); // no stray bit of a lower tooth at the corner of the mouth
+        gl.uniform1f(P2.u('fade'), 1);
+        if (between) tongue(); gl.uniform1f(P2.u('clear'), 1); gl.uniform1f(P2.u('dim'), (.72 + .28 * sm(3, 24, gap)) * Math.max(.74, dark) * (1 - .85 * sm(.3, .9, w.oo))); quad(box(sx + sk[0], sy + sk[1], sw, sh), box(0, 0, 1, sh / TH), 1, tex.inside); gl.uniform1f(P2.u('clear'), 0); // only a breath of shadow from the lip on her top teeth
       }
       rim(va, 4, 0, true); vk.forEach(a => rim(a, 4)); rim(shade, 1);
       // ---- layer 2: skin, with holes for eyes and mouth
@@ -169,7 +170,7 @@
         const Lp = [...D.up, ...D.lo.slice(1, 10).reverse()], M = Lp.length, SUB = 6, pt = [], R = [[-2.6, 0], [-1, .34], [.2, .56], [1.8, .36], [4.2, .14], [8, 0]];
         for (let i = 0; i < M; i++) { const a = g(Lp[(i + M - 1) % M]), b = g(Lp[i]), c = g(Lp[(i + 1) % M]), d = g(Lp[(i + 2) % M]); for (let q = 0; q < SUB; q++) { const t = q / SUB, h = k => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t); pt.push([h(0), h(1), (i + t) / M]); } }
         const K = pt.length, nrm = pt.map((p, i) => { const a = pt[(i + K - 3) % K], b = pt[(i + 3) % K], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; }), side = Math.max(1, (c1[0] - c0[0]) / 2), o = [];
-        const vtx = (i, r) => { i %= K; const p = pt[i], n = nrm[i], low = p[2] > 10 / M, ce = 1 - Math.min(1, Math.abs(p[0] - cx) / side) ** 3; o.push(p[0] + n[0] * R[r][0], p[1] + n[1] * R[r][0], R[r][1] * sm(1.5, 10, wide) * (low ? .5 : 1) * (.6 + .4 * ce)); };
+        const vtx = (i, r) => { i %= K; const p = pt[i], n = nrm[i], low = p[2] > 10 / M, ce = 1 - Math.min(1, Math.abs(p[0] - cx) / side) ** 3; o.push(p[0] + n[0] * R[r][0], p[1] + n[1] * R[r][0], R[r][1] * sm(1.5, 10, wide) * (low ? .5 : r > 2 ? .45 : 1) * (.6 + .4 * ce)); };
         for (let r = 0; r < R.length - 1; r++) for (let i = 0; i < K; i++) { vtx(i, r); vtx(i + 1, r); vtx(i, r + 1); vtx(i + 1, r); vtx(i + 1, r + 1); vtx(i, r + 1); }
         for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i); gl.useProgram(P3); gl.uniform4fv(P3.u('view'), view); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindBuffer(gl.ARRAY_BUFFER, bq); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(o), gl.DYNAMIC_DRAW); bind(P3, 'v', bq, 3); gl.drawArrays(gl.TRIANGLES, 0, o.length / 3); gl.disable(gl.BLEND);
       }

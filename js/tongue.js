@@ -11,11 +11,11 @@
       vec3 top=mix(vec3(.76,.47,.45),vec3(.82,.57,.54),smoothstep(.2,.85,pap)*.55*smoothstep(1.,16.,s));top=mix(top,vec3(.80,.52,.49),big*.35);
       top*=1.-.24*exp(-u*u*190.)*smoothstep(3.,14.,s);                                         // the furrow down the middle
       vec3 low=mix(vec3(.79,.50,.48),vec3(.66,.33,.33),smoothstep(-6.,-34.,s));float vein=abs(abs(u)-.34-.05*sin(s*.3));low=mix(low,vec3(.52,.26,.36),.28*exp(-vein*vein*420.)*smoothstep(-4.,-12.,s));
-      float fold=exp(-u*u*700.)*smoothstep(-8.,-16.,s);low=mix(low,vec3(.93,.62,.58),fold*.6);low*=1.-.55*smoothstep(-9.,-27.,s);low*=1.-.22*exp(-(abs(u)-.09)*(abs(u)-.09)*600.)*smoothstep(-8.,-18.,s); // the fold that ties it down
+      float fold=exp(-u*u*700.)*smoothstep(-8.,-16.,s);low=mix(low,vec3(.86,.52,.49),fold*.25);low*=1.-.55*smoothstep(-9.,-27.,s);low*=1.-.22*exp(-(abs(u)-.09)*(abs(u)-.09)*600.)*smoothstep(-8.,-18.,s); // the fold that ties it down
       vec3 c=mix(top,low,under);
       // her own tongue from the pictures, pulled straight over the shape: small bumps on top, soft flesh, veins and the fold underneath
-      vec3 pt=texture2D(skin,vec2(.5+u*.45,(3.03+clamp((s-1.)/56.,0.,1.)*.93)*.25)).rgb,pu=texture2D(skin,vec2(.5+u*.45,(2.03+clamp((1.-s)/16.,0.,1.)*.93)*.25)).rgb;
-      c=mix(c,mix(pt*vec3(1.04,1.06,1.06),pu*1.12,smoothstep(4.,-2.,s))*(1.+(pap-.5)*.2*smoothstep(8.,20.,s)),.9);n=normalize(n+vec3((pap-.5)*.2*(1.-under)*smoothstep(9.,24.,s),(big-.5)*.22,0.));
+      vec3 pt=texture2D(skin,vec2(.5+u*.45,(3.03+clamp((s-1.)/56.,0.,1.)*.93)*.25)).rgb,pu=texture2D(skin,vec2(.5+u*.45,(2.03+clamp((1.-s)/20.,0.,1.)*.93)*.25)).rgb;
+      c=mix(c,mix(pt*vec3(1.04,1.06,1.06),pu*1.12,smoothstep(4.,-2.,s))*(1.+(pap-.5)*.2*smoothstep(8.,20.,s)),.9*(1.-.8*smoothstep(-12.,-21.,s)));n=normalize(n+vec3((pap-.5)*.2*(1.-under)*smoothstep(9.,24.,s),(big-.5)*.22,0.));
       vec3 L=normalize(vec3(-.22,-.55,.84));float d=dot(n,L)*.5+.5,w=max(dot(n,normalize(vec3(.35,-.2,.9))),0.);
       d*=d;c*=.52+.52*d+.12*w;c*=1.-.72*over*smoothstep(-6.,-20.,s);c+=vec3(.06,.018,.012)*pow(1.-abs(n.z),2.);                             // light goes a little way into soft flesh
       float g=pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),22.)*(.25+.75*smoothstep(.3,.8,ns(m*vec2(.5,.35)+3.)));c+=vec3(1.,.95,.92)*g*.15*(1.-u*u)*(1.-u*u);   // wet
